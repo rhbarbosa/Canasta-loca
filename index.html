@@ -33,15 +33,16 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
   function joinRoom(name){
     return new Promise((resolve,reject)=>{
       const myId='p'+Math.random().toString(36).slice(2,10);
-      let peer=null,owner=false,left=false,mine={},dirty=true,lastSend=0,open=false,settled=false,retry=null;
+      let peer=null,owner=false,left=false,mine={},dirty=true,lastSend=0,open=false,settled=false,retry=null,lastErr='',dials=0,rx=0;
       const conns=new Set(),others={},subs=new Set();
       const notify=()=>{const ps=api.peers();subs.forEach(cb=>{try{cb({peers:ps});}catch(e){}});};
       const drop=c=>{conns.delete(c);if(c.__pid&&others[c.__pid]){delete others[c.__pid];notify();}};
       function wire(c){
-        c.on('open',()=>{conns.add(c);dirty=true;});
+        c.__t=Date.now();conns.add(c);
+        c.on('open',()=>{dirty=true;});
         c.on('data',d=>{
           if(!d||typeof d!=='object')return;
-          if(d.bye){drop(c);return;}
+          if(d.bye){drop(c);return;}rx++;
           const isNew=!others[d.peer];c.__pid=d.peer;
           others[d.peer]={peer:d.peer,by:null,isMe:false,sameTab:false,kind:'viewer',guest:false,presence:d.presence||{},updatedAt:Date.now()};
           if(isNew)notify();
@@ -51,7 +52,9 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
       function dial(){
         if(left||owner||!peer||peer.destroyed)return;
         if([...conns].some(c=>c.open))return;
-        try{wire(peer.connect(PRE+name,{serialization:'json'}));}catch(e){}
+        let espera=false;conns.forEach(c=>{if(Date.now()-c.__t<10000)espera=true;else{try{c.close();}catch(e){}conns.delete(c);}});
+        if(espera)return;   // un intento sigue en curso: darle tiempo
+        dials++;try{wire(peer.connect(PRE+name,{serialization:'json'}));}catch(e){lastErr='connect';}
       }
       function start(asOwner){
         owner=asOwner;open=false;
@@ -62,7 +65,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
         peer.on('connection',c=>wire(c));
         peer.on('disconnected',()=>{open=false;if(!left){try{peer.reconnect();}catch(e){}}});
         peer.on('error',e=>{
-          const t=e&&e.type;
+          const t=e&&e.type;if(t!=='unavailable-id')lastErr=t||'error';
           if(t==='unavailable-id'&&owner&&!open){try{peer.destroy();}catch(_){ }start(false);return;}   // la sala ya existe: entrar como invitado
           if(t==='peer-unavailable')return;                                                           // todavía no llega el otro: se reintenta
           if(!settled&&(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'||t==='browser-incompatible')){settled=true;reject({code:t});}
@@ -82,6 +85,9 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
         peers(){return [{peer:myId,by:null,isMe:true,sameTab:true,kind:'viewer',guest:false,presence:mine,updatedAt:0}].concat(Object.values(others));},
         onPeers(cb){subs.add(cb);return ()=>subs.delete(cb);},
         connected(){return open&&!!peer&&!peer.disconnected;},
+        diag(){let ice='-';conns.forEach(c=>{try{ice=c.peerConnection.iceConnectionState;}catch(e){}});
+          let abiertos=0;conns.forEach(c=>{if(c.open)abiertos++;});
+          return 'directo: servidor '+(open?'sí':'no')+', papel '+(owner?'A':'B')+', enlaces '+abiertos+'/'+conns.size+', intentos '+dials+', ice '+ice+', recibidos '+rx+(lastErr?', error '+lastErr:'');},
         emit(){return Promise.resolve();},on(){return ()=>{};},
         leave(){left=true;clearInterval(iv);if(retry)clearInterval(retry);
           conns.forEach(c=>{try{c.send({peer:myId,bye:1});}catch(e){}});
@@ -897,8 +903,9 @@ function netDiag(){
     const ps=netPeersOf(ch);let withRole=0;for(const q of ps)if(q&&q.presence&&q.presence.r&&!q.sameTab)withRole++;
     out.push(ch.label+': conectado '+con+', personas '+ps.length+', jugadores '+withRole+', avisos '+ch.avisos+', mensajes '+ch.heard+(ch.err?', error '+ch.err:'')+(ch.emitErr?', envío '+ch.emitErr:''));
   }
+  for(const ch of NET.chans||[]){try{if(ch.api.diag)out.push(ch.api.diag());}catch(e){}}
   if(NET.joinErr)out.push('sala: '+NET.joinErr);
-  out.push('versión 15');
+  out.push('versión 16'+(P2P()?' web':''));
   return out;
 }
 function netSnap(){
