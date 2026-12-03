@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796334726;
+<script>window.__BUILD=1796335304;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -411,14 +411,20 @@ const ED={COL:['#e63946','#f3722c','#f4b400','#2a9d4b','#19b5c8','#1d6fe0','#7b3
   SKIN:['#f6d2b0','#f2c097','#d9a273','#b57a50','#8d5a3b'],HAIR:['#111111','#3b2314','#b5651d','#e0c068','#d9d9d9','#e63946'],
   NA:['Tigres','Águilas','Panteras','Cóndores','Jaguares','Osos','Pumas','Tornados','Cohetes','Titanes'],
   NB:['de Fuego','del Norte','de Hielo','de Oro','del Sur','Veloces','Valientes','Invencibles','Salvajes','Estelares']};   // sin género, para que combinen con cualquier nombre
-const save={cups:0,cheat:false,custom:null};
+// teclas de cada jugador en computadora (se pueden cambiar desde la pausa)
+const KEYDEF=[{l:'a',r:'d',jump:'w',shoot:'f',steal:'g',boots:'h'},{l:'ArrowLeft',r:'ArrowRight',jump:'ArrowUp',shoot:'k',steal:'l',boots:'o'}];
+const KEYACT=[['l','IZQUIERDA'],['r','DERECHA'],['jump','SALTAR'],['shoot','TIRAR'],['steal','ROBAR'],['boots','BOTAS']];
+function cleanKeys(o){return KEYDEF.map((d,i)=>{const q={};for(const a in d){const v=o&&o[i]&&o[i][a];q[a]=(typeof v==='string'&&v.length>0&&v.length<=14)?v:d[a];}return q;});}
+function keyName(k){return ({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',' ':'ESPACIO',Control:'CTRL',Backspace:'BORRAR'})[k]||k.toUpperCase();}
+const keyEdit={open:false,sel:null};
+const save={cups:0,cheat:false,custom:null,keys:cleanKeys(null)};
 const idx=(v,n)=>{v=v|0;return v<0||v>=n?0:v;};
 function cleanCustom(c){
   if(!c||typeof c!=='object')return null;
   return {na:idx(c.na,ED.NA.length),nb:idx(c.nb,ED.NB.length),c1:idx(c.c1,ED.COL.length),c2:idx(c.c2,ED.COL.length),
     skin:idx(c.skin,ED.SKIN.length),hair:idx(c.hair,ED.HAIR.length),emb:idx(c.emb,16),boots:!!c.boots};
 }
-try{const raw=localStorage.getItem('canastaLoca2');if(raw){const o=JSON.parse(raw);save.cups=Math.max(0,o.cups|0);save.cheat=!!o.cheat;save.custom=cleanCustom(o.custom);}}catch(e){}
+try{const raw=localStorage.getItem('canastaLoca2');if(raw){const o=JSON.parse(raw);save.cups=Math.max(0,o.cups|0);save.cheat=!!o.cheat;save.custom=cleanCustom(o.custom);save.keys=cleanKeys(o.keys);}}catch(e){}
 function saveStore(){try{localStorage.setItem('canastaLoca2',JSON.stringify(save));}catch(e){}}
 const canCreate=()=>save.cups>=1||save.cheat;            // ganar la Copa una vez (o el botón de la versión de prueba)
 const canBoots=()=>save.cups>=5||save.cheat;             // ganar la Copa cinco veces
@@ -817,7 +823,7 @@ function step(dt){
     else{
       const cs=controls[p.i];
       let mx=cs.joy.pid!==null?cs.joy.dx:0;
-      if(mx===0){const k=p.i===0?[keys.a,keys.d]:[keys.ArrowLeft,keys.ArrowRight];mx=(k[1]?1:0)-(k[0]?1:0);}
+      if(mx===0){const m=save.keys[p.i];mx=(keys[m.r]?1:0)-(keys[m.l]?1:0);}
       p.in.mx=(mode===2&&p.i===1&&!DESKTOP)?-mx:mx;
     }
   }
@@ -1094,7 +1100,7 @@ function netTick(){
   if(me.steal){NET.cnt.r++;me.steal=false;}
   if(me.boots){NET.cnt.b++;me.boots=false;}
   let mx=controls[0].joy.pid!==null?controls[0].joy.dx:0;
-  if(mx===0)mx=(keys.d?1:0)-(keys.a?1:0);
+  if(mx===0)mx=(keys[save.keys[0].r]?1:0)-(keys[save.keys[0].l]?1:0);
   mx=-mx;   // el invitado ve la cancha en espejo
   const key=Math.round(mx*10)+'|'+NET.cnt.j+'|'+NET.cnt.s+'|'+NET.cnt.r+'|'+NET.cnt.b;
   if(key!==NET.lastIn||now-NET.inAt>400){
@@ -1254,11 +1260,20 @@ canvas.addEventListener('pointermove',e=>{if(skipPtr(e))return;e.preventDefault(
 window.addEventListener('keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key;
   if(k.indexOf('Arrow')===0||k===' ')e.preventDefault();
+  if(keyEdit.open&&keyEdit.sel){          // eligiendo una tecla nueva
+    e.preventDefault();
+    const {i,a}=keyEdit.sel;keyEdit.sel=null;
+    if(k==='Escape')return;
+    const old=save.keys[i][a];
+    for(let j=0;j<2;j++)for(const b in save.keys[j])if(save.keys[j][b]===k&&!(j===i&&b===a))save.keys[j][b]=old;   // si ya estaba en uso, se intercambian
+    save.keys[i][a]=k;saveStore();clearInputs();return;
+  }
   if(e.repeat)return;keys[k]=true;
-  if(state!=='partido'||paused||!G)return;
-  const p0=players[0],p1=players[1];
-  if(k==='w')p0.in.jump=true;else if(k==='f')p0.in.shoot=true;else if(k==='g')p0.in.steal=true;else if(k==='h')p0.in.boots=true;
-  if(mode===2){if(k==='ArrowUp')p1.in.jump=true;else if(k==='k')p1.in.shoot=true;else if(k==='l')p1.in.steal=true;else if(k==='o')p1.in.boots=true;}
+  if(state!=='partido'||paused||!G||(mode===3&&NET.menu))return;
+  for(let i=0;i<(mode===2?2:1);i++){
+    const m=save.keys[i],q=players[i].in;
+    if(k===m.jump)q.jump=true;else if(k===m.shoot)q.shoot=true;else if(k===m.steal)q.steal=true;else if(k===m.boots)q.boots=true;
+  }
 });
 window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInputs();if(state==='partido')paused=true;}});
@@ -1597,15 +1612,31 @@ function drawHud(){
   hudBtn(866,10,muted?'✕':'♪',()=>{muted=!muted;});
   if(fsSupported())hudBtn(820,10,fsActive()?'⤡':'⛶',()=>{wantFS=true;});
 }
+// editor de teclas (solo computadora, desde la pausa)
+function drawKeyEdit(){
+  const two=mode===2,cols=two?[250,710]:[480];
+  txt('CONTROLES',480,52,40,'#ffd166');
+  txt(keyEdit.sel?'Presiona la tecla nueva (Esc para cancelar)':'Haz clic en una tecla para cambiarla',480,90,15,'#fff',null,CFG.OUT,3);
+  cols.forEach((cx,i)=>{
+    if(two)txt('JUGADOR '+(i+1),cx,122,18,i===0?'#9cc2ff':'#ff9db0',null,CFG.OUT,3);
+    KEYACT.forEach(([a,label],r)=>{
+      const y=142+r*46,sel=keyEdit.sel&&keyEdit.sel.i===i&&keyEdit.sel.a===a;
+      txt(label,cx-18,y+19,17,'#fff','right',CFG.OUT,3);
+      button(cx,y,150,38,sel?'…':keyName(save.keys[i][a]),()=>{keyEdit.sel={i,a};},{col:sel?'#ffb703':'#3a86ff',size:18});
+    });
+  });
+  button(250,450,220,56,'RESTABLECER',()=>{save.keys=cleanKeys(null);saveStore();keyEdit.sel=null;},{col:'#5c6bc0',size:20});
+  button(490,450,220,56,'LISTO',()=>{keyEdit.open=false;keyEdit.sel=null;},{col:'#06d6a0',size:24});
+}
 function hudBtn(x,y,label,cb){
   ctx.fillStyle='rgba(16,20,46,0.8)';rr(x,y,38,38,10);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#fff';rr(x,y,38,38,10);ctx.stroke();
   txt(label,x+19,y+20,18,'#fff',null,null);uiBtns.push({x:x-4,y:y-4,w:46,h:46,cb,v:curView});
 }
 function drawControls(){
   if(DESKTOP&&mode===2){   // 2 jugadores en computadora: solo la guía de teclas de cada uno
-    const b0=bootsOn(players[0])?' · H botas':'',b1=bootsOn(players[1])?' · O botas':'';
-    txt('J1:  A D mover · W saltar · F tirar · G robar'+b0,16,526,13,'#cfe0ff','left',CFG.OUT,3);
-    txt('J2:  ← → mover · ↑ saltar · K tirar · L robar'+b1,944,526,13,'#ffd0da','right',CFG.OUT,3);
+    const leg=i=>{const m=save.keys[i],n=keyName;return 'J'+(i+1)+':  '+n(m.l)+' '+n(m.r)+' mover · '+n(m.jump)+' saltar · '+n(m.shoot)+' tirar · '+n(m.steal)+' robar'+(bootsOn(players[i])?' · '+n(m.boots)+' botas':'');};
+    txt(leg(0),16,526,13,'#cfe0ff','left',CFG.OUT,3);
+    txt(leg(1),944,526,13,'#ffd0da','right',CFG.OUT,3);
     return;
   }
   const i=mode===2?curView:0;
@@ -1671,10 +1702,14 @@ function drawMatch(){
   if(paused||(mode===3&&NET.menu)){
     ctx.fillStyle='rgba(8,10,28,0.72)';ctx.fillRect(0,-300,CFG.W,CFG.H+600);
     uiBtns=uiBtns.filter(b=>(b.v||0)!==curView);
-    txt(mode===3?'EL PARTIDO SIGUE':'PAUSA',480,150,mode===3?48:64,'#ffd166');
-    button(330,220,300,70,'CONTINUAR',()=>{paused=false;NET.menu=false;last=0;},{col:'#06d6a0'});
-    button(330,315,300,70,'SALIR',()=>{paused=false;netLeave();cup.on=false;state='inicio';G=null;},{col:'#ef476f'});
+    if(keyEdit.open){drawKeyEdit();return;}
+    txt(mode===3?'EL PARTIDO SIGUE':'PAUSA',480,DESKTOP?120:150,mode===3?48:64,'#ffd166');
+    const y0=DESKTOP?180:220;
+    button(330,y0,300,70,'CONTINUAR',()=>{paused=false;NET.menu=false;last=0;},{col:'#06d6a0'});
+    button(330,y0+95,300,70,'SALIR',()=>{paused=false;netLeave();cup.on=false;state='inicio';G=null;},{col:'#ef476f'});
+    if(DESKTOP)button(300,y0+190,360,60,'⌨ PERSONALIZAR CONTROLES',()=>{keyEdit.open=true;keyEdit.sel=null;},{col:'#5c6bc0',size:20});
   }
+  else keyEdit.open=false;
 }
 
 /* ================= DIBUJO: MENÚS ================= */
