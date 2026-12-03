@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796162288;
+<script>window.__BUILD=1796334726;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -818,7 +818,7 @@ function step(dt){
       const cs=controls[p.i];
       let mx=cs.joy.pid!==null?cs.joy.dx:0;
       if(mx===0){const k=p.i===0?[keys.a,keys.d]:[keys.ArrowLeft,keys.ArrowRight];mx=(k[1]?1:0)-(k[0]?1:0);}
-      p.in.mx=(mode===2&&p.i===1)?-mx:mx;
+      p.in.mx=(mode===2&&p.i===1&&!DESKTOP)?-mx:mx;
     }
   }
   if(M.hoopsMove){G.hoopT+=dt;const y=CFG.RIM_Y+60*Math.sin(G.hoopT*1.6);for(const h of hoops)h.y=y;}
@@ -1170,7 +1170,9 @@ function layoutControls(){
 }
 // ---- vistas: una sola, o pantalla dividida (2 jugadores, la de arriba girada 180°) ----
 let curView=0;
-function isSplit(){return state==='partido'&&mode===2&&!!G;}
+// En computadora (sin pantalla táctil) los 2 jugadores comparten una sola vista y juegan con el teclado
+const DESKTOP=!('ontouchstart' in window)&&!((navigator.maxTouchPoints||0)>0);
+function isSplit(){return state==='partido'&&mode===2&&!!G&&!DESKTOP;}
 function splitGeom(){
   const w=window.innerWidth||960,h=window.innerHeight||540,s=Math.min(w/CFG.W,(h/2)/CFG.H);
   return {w,h,s,ox:(w-CFG.W*s)/2};
@@ -1572,7 +1574,7 @@ function drawHud(){
   ctx.fillStyle='#10142e';rr(420,4,120,60,14);ctx.fill();
   ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(206,8,548,52,14);ctx.stroke();rr(420,4,120,60,14);ctx.stroke();
   emblem(embOf(a.team),232,34,11,a.team.c2);emblem(embOf(b.team),728,34,11,b.team.c2);
-  txt(a.team.s,250,26,15,'#fff','left',CFG.OUT,3);txt(mode===1?'TÚ':mode===3?'TÚ':(curView===0?'TÚ · J1':'TÚ · J2'),250,45,11,'#fff','left',CFG.OUT,3);
+  txt(a.team.s,250,26,15,'#fff','left',CFG.OUT,3);txt(mode===1?'TÚ':mode===3?'TÚ':(DESKTOP?'JUGADOR 1':curView===0?'TÚ · J1':'TÚ · J2'),250,45,11,'#fff','left',CFG.OUT,3);
   txt(b.team.s,710,26,15,'#fff','right',CFG.OUT,3);txt(mode===1?'CPU':mode===3?'RIVAL':(curView===0?'JUGADOR 2':'JUGADOR 1'),710,45,11,'#fff','right',CFG.OUT,3);
   txt(String(a.score),392,35,34,'#fff');txt(String(b.score),568,35,34,'#fff');
   const low=!G.golden&&CFG.MATCH-G.time<=10&&G.time<CFG.MATCH;
@@ -1600,6 +1602,12 @@ function hudBtn(x,y,label,cb){
   txt(label,x+19,y+20,18,'#fff',null,null);uiBtns.push({x:x-4,y:y-4,w:46,h:46,cb,v:curView});
 }
 function drawControls(){
+  if(DESKTOP&&mode===2){   // 2 jugadores en computadora: solo la guía de teclas de cada uno
+    const b0=bootsOn(players[0])?' · H botas':'',b1=bootsOn(players[1])?' · O botas':'';
+    txt('J1:  A D mover · W saltar · F tirar · G robar'+b0,16,526,13,'#cfe0ff','left',CFG.OUT,3);
+    txt('J2:  ← → mover · ↑ saltar · K tirar · L robar'+b1,944,526,13,'#ffd0da','right',CFG.OUT,3);
+    return;
+  }
   const i=mode===2?curView:0;
   const cs=controls[i],col=i===0?'58,134,255':'255,77,109',j=cs.joy;
   ctx.fillStyle='rgba('+col+',0.22)';ctx.beginPath();ctx.arc(j.x,j.y,j.r,0,7);ctx.fill();
@@ -1734,7 +1742,7 @@ function drawModo(){
   drawChar(c1,326,1.2,1,TEAMS[1],{run:0,t:clock});
   txt('1 JUGADOR',c1,352,26,'#fff');txt('vs CPU',c1,380,17,'#fff',null,CFG.OUT,4);
   drawChar(c2-34,326,1.1,1,TEAMS[0],{run:0,t:clock});drawChar(c2+34,326,1.1,-1,TEAMS[3],{run:0,t:clock+1});
-  txt('2 JUGADORES',c2,352,26,'#fff');txt('mismo iPad, frente a frente',c2,380,15,'#fff',null,CFG.OUT,4);
+  txt('2 JUGADORES',c2,352,26,'#fff');txt(DESKTOP?'misma computadora, con teclado':'mismo iPad, frente a frente',c2,380,15,'#fff',null,CFG.OUT,4);
   if(on){drawChar(742,326,1.1,1,TEAMS[6],{run:0,t:clock});drawChar(810,326,1.1,-1,TEAMS[4],{run:0,t:clock+1});
     txt('EN LÍNEA',776,352,26,'#fff');txt('dos dispositivos',776,380,17,'#fff',null,CFG.OUT,4);}
   else txt('El modo en línea se apaga mientras tengas el desbloqueo sin jugar',480,440,15,'#e8eaf6',null,CFG.OUT,4);
@@ -1937,7 +1945,7 @@ function frame(ts){
   if(!last)last=ts;
   let dt=(ts-last)/1000;last=ts;
   if(!(dt>0))dt=0;if(dt>0.1)dt=0.1;
-  const showRotate=view.portrait&&!rotateDismissed&&state==='partido'&&mode!==2;
+  const showRotate=view.portrait&&!rotateDismissed&&state==='partido'&&(mode!==2||DESKTOP);
   netTick();
   if(state==='partido'&&G&&isGuest()){
     clock+=dt;acc=0;netApply(dt);stepFx(dt);
