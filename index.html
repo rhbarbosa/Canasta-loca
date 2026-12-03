@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796335304;
+<script>window.__BUILD=1796336624;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -416,7 +416,8 @@ const KEYDEF=[{l:'a',r:'d',jump:'w',shoot:'f',steal:'g',boots:'h'},{l:'ArrowLeft
 const KEYACT=[['l','IZQUIERDA'],['r','DERECHA'],['jump','SALTAR'],['shoot','TIRAR'],['steal','ROBAR'],['boots','BOTAS']];
 function cleanKeys(o){return KEYDEF.map((d,i)=>{const q={};for(const a in d){const v=o&&o[i]&&o[i][a];q[a]=(typeof v==='string'&&v.length>0&&v.length<=14)?v:d[a];}return q;});}
 function keyName(k){return ({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',' ':'ESPACIO',Control:'CTRL',Backspace:'BORRAR'})[k]||k.toUpperCase();}
-const keyEdit={open:false,sel:null};
+const keyEdit={open:false,sel:null,msg:'',msgT:0};
+const RESERVED=['p','c','u'];
 const save={cups:0,cheat:false,custom:null,keys:cleanKeys(null)};
 const idx=(v,n)=>{v=v|0;return v<0||v>=n?0:v;};
 function cleanCustom(c){
@@ -1264,11 +1265,19 @@ window.addEventListener('keydown',e=>{
     e.preventDefault();
     const {i,a}=keyEdit.sel;keyEdit.sel=null;
     if(k==='Escape')return;
+    if(RESERVED.indexOf(k)>=0){keyEdit.msg=keyName(k)+' está reservada (P pausa · C pantalla completa · U actualizar)';keyEdit.msgT=clock;return;}
     const old=save.keys[i][a];
     for(let j=0;j<2;j++)for(const b in save.keys[j])if(save.keys[j][b]===k&&!(j===i&&b===a))save.keys[j][b]=old;   // si ya estaba en uso, se intercambian
     save.keys[i][a]=k;saveStore();clearInputs();return;
   }
   if(e.repeat)return;keys[k]=true;
+  // teclas generales: P pausa/continuar · C pantalla completa · U actualizar (cuando hay versión nueva)
+  if(k==='c'&&fsSupported()){wantFS=true;fsRun();return;}
+  if(k==='u'&&updReady()){try{location.replace(location.pathname+'?v='+UPD.remote);}catch(_){}return;}
+  if(k==='p'&&state==='partido'&&G&&!keyEdit.open){
+    if(mode===3)NET.menu=!NET.menu;else paused=!paused;
+    clearInputs();last=0;return;
+  }
   if(state!=='partido'||paused||!G||(mode===3&&NET.menu))return;
   for(let i=0;i<(mode===2?2:1);i++){
     const m=save.keys[i],q=players[i].in;
@@ -1611,12 +1620,14 @@ function drawHud(){
   hudBtn(912,10,'II',()=>{if(mode===3)NET.menu=true;else paused=true;clearInputs();});
   hudBtn(866,10,muted?'✕':'♪',()=>{muted=!muted;});
   if(fsSupported())hudBtn(820,10,fsActive()?'⤡':'⛶',()=>{wantFS=true;});
+  if(DESKTOP)txt('P pausa · C pantalla completa',952,60,10,'#e8eaf6','right',CFG.OUT,3);
 }
 // editor de teclas (solo computadora, desde la pausa)
 function drawKeyEdit(){
   const two=mode===2,cols=two?[250,710]:[480];
   txt('CONTROLES',480,52,40,'#ffd166');
-  txt(keyEdit.sel?'Presiona la tecla nueva (Esc para cancelar)':'Haz clic en una tecla para cambiarla',480,90,15,'#fff',null,CFG.OUT,3);
+  const aviso=keyEdit.msg&&clock-keyEdit.msgT<3;
+  txt(aviso?keyEdit.msg:keyEdit.sel?'Presiona la tecla nueva (Esc para cancelar)':'Haz clic en una tecla para cambiarla',480,90,15,aviso?'#ff9db0':'#fff',null,CFG.OUT,3);
   cols.forEach((cx,i)=>{
     if(two)txt('JUGADOR '+(i+1),cx,122,18,i===0?'#9cc2ff':'#ff9db0',null,CFG.OUT,3);
     KEYACT.forEach(([a,label],r)=>{
@@ -1703,7 +1714,8 @@ function drawMatch(){
     ctx.fillStyle='rgba(8,10,28,0.72)';ctx.fillRect(0,-300,CFG.W,CFG.H+600);
     uiBtns=uiBtns.filter(b=>(b.v||0)!==curView);
     if(keyEdit.open){drawKeyEdit();return;}
-    txt(mode===3?'EL PARTIDO SIGUE':'PAUSA',480,DESKTOP?120:150,mode===3?48:64,'#ffd166');
+    txt(mode===3?'EL PARTIDO SIGUE':'PAUSA',480,DESKTOP?112:150,mode===3?48:64,'#ffd166');
+    if(DESKTOP)txt('P continuar · C pantalla completa',480,158,14,'#fff',null,CFG.OUT,3);
     const y0=DESKTOP?180:220;
     button(330,y0,300,70,'CONTINUAR',()=>{paused=false;NET.menu=false;last=0;},{col:'#06d6a0'});
     button(330,y0+95,300,70,'SALIR',()=>{paused=false;netLeave();cup.on=false;state='inicio';G=null;},{col:'#ef476f'});
@@ -1756,11 +1768,12 @@ function drawInicio(){
   ctx.restore();
   // versión web: si hay una versión más nueva publicada aparece ACTUALIZAR (y desaparece al actualizar)
   checkUpdate();
-  const hayNueva=!!window.__BUILD&&UPD.remote>window.__BUILD;
-  if(hayNueva)button(350,424,260,46,'⟳ ACTUALIZAR JUEGO',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:19});
-  if(fsSupported())button(350,hayNueva?478:436,260,hayNueva?44:50,fsActive()?'SALIR DE PANTALLA COMPLETA':'PANTALLA COMPLETA',()=>{wantFS=true;},{col:'#5c6bc0',size:fsActive()?14:18});
+  const hayNueva=updReady();
+  if(hayNueva)button(350,424,260,46,DESKTOP?'⟳ ACTUALIZAR JUEGO (U)':'⟳ ACTUALIZAR JUEGO',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:19});
+  if(fsSupported())button(350,hayNueva?478:436,260,hayNueva?44:50,(fsActive()?'SALIR DE PANTALLA COMPLETA':'PANTALLA COMPLETA')+(DESKTOP?' (C)':''),()=>{wantFS=true;},{col:'#5c6bc0',size:fsActive()?14:DESKTOP?17:18});
 }
 const UPD={remote:0,at:0};
+function updReady(){return !!window.__BUILD&&UPD.remote>window.__BUILD&&state==='inicio';}
 function checkUpdate(){
   if(!window.__BUILD)return;
   const now=performance.now();if(UPD.at&&now-UPD.at<45000)return;UPD.at=now;
