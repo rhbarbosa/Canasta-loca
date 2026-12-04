@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796424525;
+<script>window.__BUILD=1796425092;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -1780,72 +1780,122 @@ function lobbyPlay(){
   }else if(k==='2p'){mode=2;pickStep=1;lobPick=false;layoutControls();state='equipos';}
   else{mode=3;layoutControls();NET.ui='menu';NET.msg='';state='online';}
 }
-function lobRow(y,h,col,tag,val,sub,cb,icon){
-  const X=510,W=434;
-  button(X,y,W,h,'',cb,{col});
-  let tx=X+22;
-  if(icon!==undefined&&icon!==null){if(typeof icon==='string'){txt(icon,X+36,y+h/2+1,26,'#fff',null,null);}else icon(X+36,y+h/2);tx=X+70;}
-  txt(tag,tx,y+17,11,'rgba(255,255,255,0.85)','left',CFG.OUT,3);
-  txt(val,tx,y+(sub?34:38),sub?19:21,'#fff','left',CFG.OUT,4);
-  if(sub)txt(sub,tx,y+51,10.5,'#fff','left',CFG.OUT,3);
-  txt('›',X+W-24,y+h/2,30,'#fff',null,CFG.OUT,4);
+// botón chico de los costados: ícono arriba y nombre abajo
+function sideBtn(x,y,w,h,icon,label,cb,col){
+  button(x,y,w,h,'',cb,{col:col||'#3b4a8f'});
+  txt(icon,x+w/2,y+4,26,'#fff',null,null);
+  txt(label,x+w/2,y+h-13,label.length>9?10.5:12,'#fff',null,CFG.OUT,3);
 }
 function drawInicio(){
   menuBg();
   if(!TEAMS[teamSel[0]])teamSel[0]=0;
   const tm=TEAMS[teamSel[0]],md=lobMode();
-  // logo
-  const b=Math.sin(clock*2.5)*3;
-  ctx.save();ctx.translate(150,50+b);ctx.rotate(-0.04);
-  txt('CANASTA',0,-16,40,'#ffb703',null,CFG.OUT,9);txt('LOCA',0,24,46,'#ff5a1f',null,CFG.OUT,9);
-  ctx.restore();
-  // edición de prueba: etiqueta que enciende y apaga el desbloqueo sin jugar
-  if(testMode){ctx.fillStyle='#e63946';rr(24,104,252,28,14);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(24,104,252,28,14);ctx.stroke();
-    txt('VERSIÓN DE PRUEBA'+(save.cheat?' 🔓':''),150,119,15,'#fff',null,null);
-    uiBtns.push({x:24,y:98,w:252,h:40,v:curView,cb:()=>{
+  const elegir=()=>{lobPick=true;pickStep=0;state='equipos';};
+  // ---- arriba a la izquierda: tu equipo y tus copas
+  button(14,8,150,50,'',elegir,{col:tm.c1});
+  emblem(embOf(tm),40,33,14,tm.c2);
+  txt('TU EQUIPO',62,22,9.5,'rgba(255,255,255,0.9)','left',CFG.OUT,3);txt(tm.s,62,40,tm.s.length>9?13:16,'#fff','left',CFG.OUT,4);
+  ctx.fillStyle='rgba(0,0,0,0.35)';rr(172,14,150,50,16);ctx.fill();
+  ctx.fillStyle='#232a52';rr(172,8,150,50,16);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(172,8,150,50,16);ctx.stroke();
+  txt('🏆',194,27,18,'#fff',null,null);txt(String(save.cups),214,27,19,'#ffd166','left',CFG.OUT,4);
+  const pr=Math.min(save.cups,5)/5;
+  ctx.fillStyle='#10142e';rr(182,40,130,11,5);ctx.fill();if(pr>0){ctx.fillStyle='#ff8c1a';rr(182,40,Math.max(11,130*pr),11,5);ctx.fill();}
+  txt(save.cups>=5?'Botas desbloqueadas':save.cups>=1?'Faltan '+(5-save.cups)+' para las botas':'Gana 1 copa: crea tu equipo',247,46,7.5,'#fff',null,null);
+  if(testMode){   // edición de prueba: candado que enciende y apaga el desbloqueo sin jugar
+    button(330,8,54,50,'',()=>{
       save.cheat=!save.cheat;saveStore();syncCustom();
       for(let i=0;i<2;i++)if(teamSel[i]>7&&!TEAMS[teamSel[i]])teamSel[i]=i;
       menuToast=save.cheat?{msg:'¡Desbloqueado! Ya puedes crear tu equipo y ponerle botas',t:3.5}:{msg:'Bloqueado otra vez: el equipo y las botas se ganan con la Copa',t:3.5};
-    }});}
-  txt('🏆 Copas: '+save.cups,150,testMode?152:118,15,'#ffd166',null,CFG.OUT,3);
-  // tu jugador al centro (tocarlo abre la elección de equipo)
-  const cx=400,fy=452;
-  ctx.fillStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.ellipse(cx,fy+4,120,26,0,0,7);ctx.fill();
-  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(cx,fy+4,62,12,0,0,7);ctx.fill();
-  drawChar(cx,fy,2.4,1,tm,{run:0,t:clock,celeb:(Math.sin(clock*0.9)>0.93)?1:0});
-  ctx.fillStyle=tm.c1;rr(cx-100,180,200,30,15);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(cx-100,180,200,30,15);ctx.stroke();
-  txt(tm.n.toUpperCase(),cx,196,tm.n.length>16?12.5:15,'#fff',null,CFG.OUT,4);
-  uiBtns.push({x:cx-110,y:fy-240,w:220,h:300,v:curView,cb:()=>{lobPick=true;pickStep=0;state='equipos';}});
-  // ---- panel derecho
-  ctx.fillStyle='#7b3fe4';rr(694,14,250,62,16);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(694,14,250,62,16);ctx.stroke();
-  txt('🧪 LABORATORIO',819,36,18,'#fff',null,CFG.OUT,4);
-  txt(window.__BUILD?'Toca para ir al juego original':'Copia para experimentar',819,58,11,'#fff',null,CFG.OUT,3);
-  if(window.__BUILD)uiBtns.push({x:694,y:14,w:250,h:62,v:curView,cb:()=>{try{location.href='../';}catch(e){}}});
-  ctx.fillStyle='rgba(8,10,28,0.45)';rr(500,84,454,372,20);ctx.fill();
-  lobRow(94,62,tm.c1,'EQUIPO',tm.n.toUpperCase(),null,()=>{lobPick=true;pickStep=0;state='equipos';},(x,y)=>emblem(embOf(tm),x,y,17,tm.c2));
-  lobRow(162,62,md.col,'MODO DE JUEGO',md.n,md.sub,()=>{save.lob.m=((save.lob.m|0)+1)%lobModes().length;saveStore();},md.ic);
-  const dcol=['#06d6a0','#ffb703','#f3722c','#ef476f'],dsub=['Para empezar','Buen reto','Ya cuesta','Solo expertos'];
-  if(md.k==='1p'){const d=clamp(save.lob.d|0,0,3);lobRow(230,62,dcol[d],'DIFICULTAD',DIFFS[d].n,dsub[d],()=>{save.lob.d=((save.lob.d|0)+1)%4;saveStore();},'🎯');}
-  else{ctx.fillStyle='rgba(255,255,255,0.08)';rr(510,230,434,62,16);ctx.fill();
-    txt(md.k==='copa'?'Dificultad: Fácil → Normal → Avanzado → Difícil':md.k==='2p'?'Sin CPU: juegan dos personas':'Sin CPU: juegas contra otra persona',727,262,14,'#e8eaf6',null,CFG.OUT,3);}
-  const mine=TEAMS[8],ok=canCreate();
-  lobRow(298,62,ok?'#5c6bc0':'#3a3f52','MI EQUIPO',mine?'EDITAR MI EQUIPO':(ok?'CREAR MI EQUIPO':'BLOQUEADO'),mine?mine.n:(ok?'Nombre, colores, logo'+(canBoots()?' y botas':''):'Gana la Copa para crearlo'),()=>{if(canCreate()){edBack='inicio';openEditor();}else menuToast={msg:'Gana la Copa para crear tu equipo',t:3};},ok?'✏️':'🔒');
-  // fila chica: edición y pantalla completa
-  const half=fsSupported()?213:434;
-  button(510,368,half,48,testMode?'‹ JUEGO ORIGINAL':'VERSIÓN DE PRUEBA',()=>{setTest(!testMode);},{col:testMode?'#3a86ff':'#e63946',size:16});
-  if(fsSupported())button(731,368,213,48,(fsActive()?'SALIR PANT. COMPLETA':'PANTALLA COMPLETA')+(DESKTOP?' (C)':''),()=>{wantFS=true;},{col:'#5c6bc0',size:fsActive()?12.5:14});
-  txt(testMode?'Edición de prueba: resortes y botas para todos':'Edición original',727,436,11.5,'#e8eaf6',null,CFG.OUT,3);
-  // ---- JUGAR abajo a la izquierda
+    },{col:save.cheat?'#06a77d':'#e63946'});
+    txt(save.cheat?'🔓':'🔒',357,28,20,'#fff',null,null);txt('LIBRE',357,48,8.5,'#fff',null,CFG.OUT,3);
+  }
+  // ---- arriba a la derecha: etiqueta del laboratorio y pantalla completa
+  ctx.fillStyle='#7b3fe4';rr(650,8,200,32,14);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(650,8,200,32,14);ctx.stroke();
+  txt('🧪 LABORATORIO',750,25,14,'#fff',null,CFG.OUT,3);
+  if(fsSupported()){button(862,8,84,36,'',()=>{wantFS=true;},{col:'#3b4a8f'});txt(fsActive()?'⤡':'⛶',904,27,20,'#fff',null,null);}
+  // ---- columna izquierda
+  sideBtn(14,128,86,46,'👕','EQUIPOS',elegir);
+  const ok=canCreate();
+  sideBtn(14,190,86,46,ok?'✏️':'🔒','MI EQUIPO',()=>{if(canCreate()){edBack='inicio';openEditor();}else menuToast={msg:'Gana la Copa para crear tu equipo',t:3};},ok?'#3b4a8f':'#3a3f52');
+  sideBtn(14,252,86,46,'🧪',testMode?'ORIGINAL':'PRUEBA',()=>{setTest(!testMode);menuToast={msg:testMode?'Versión de prueba: resortes y botas para todos':'Juego original',t:2.5};},testMode?'#3a86ff':'#e63946');
+  // letrero de la copa (abajo a la izquierda)
+  button(10,338,176,58,'',()=>{const L=lobModes();save.lob.m=L.findIndex(q=>q.k==='copa');saveStore();menuToast={msg:'Modo Copa elegido: toca JUGAR',t:2.5};},{col:'#7b3fe4'});
+  txt('🏆',40,368,28,'#fff',null,null);txt('COPA',66,358,19,'#ffd166','left',CFG.OUT,4);txt('4 rivales seguidos',66,380,10.5,'#fff','left',CFG.OUT,3);
+  // actualizar (solo cuando hay versión nueva)
   checkUpdate();
-  const hayNueva=updReady();
-  if(hayNueva)button(24,378,280,42,DESKTOP?'⟳ ACTUALIZAR JUEGO (U)':'⟳ ACTUALIZAR JUEGO',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:17});
-  const s=1+Math.sin(clock*5)*0.025;
-  ctx.save();ctx.translate(164,482);ctx.scale(s,s);ctx.translate(-164,-482);
-  button(24,438,280,88,'',()=>lobbyPlay(),{col:'#06d6a0'});
-  txt('JUGAR',164,470,44,'#fff',null,CFG.OUT,8);
-  txt(md.n+(md.k==='1p'?' · '+DIFFS[clamp(save.lob.d|0,0,3)].n:'')+(DESKTOP?'  (ENTER)':''),164,506,12.5,'#fff',null,CFG.OUT,3);
+  if(updReady())button(14,470,170,54,DESKTOP?'⟳ ACTUALIZAR (U)':'⟳ ACTUALIZAR',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:15});
+  // ---- columna derecha
+  sideBtn(860,112,86,44,muted?'🔇':'🎵','MÚSICA',()=>{muted=!muted;});
+  if(window.__BUILD)sideBtn(860,168,86,44,'🏠','ORIGINAL',()=>{try{location.href='../';}catch(e){}},'#7b3fe4');
+  // ---- tu jugador al centro
+  const cx=480,fy=392;
+  ctx.fillStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.ellipse(cx,fy+4,130,28,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(cx,fy+4,60,12,0,0,7);ctx.fill();
+  drawChar(cx,fy,2.3,1,tm,{run:0,t:clock,celeb:(Math.sin(clock*0.9)>0.93)?1:0});
+  ctx.fillStyle=tm.c1;rr(cx-100,fy+18,200,28,14);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(cx-100,fy+18,200,28,14);ctx.stroke();
+  txt(tm.n.toUpperCase(),cx,fy+33,tm.n.length>16?12:14.5,'#fff',null,CFG.OUT,4);
+  uiBtns.push({x:cx-90,y:fy-230,w:180,h:240,v:curView,cb:elegir});
+  button(292,330,56,38,'',elegir,{col:'#3b4a8f'});txt('👕',320,349,20,'#fff',null,null);
+  // ---- dificultad (franja arriba de JUGAR)
+  const dcol=['#06d6a0','#ffb703','#f3722c','#ef476f'],dn=['FÁCIL','NORMAL','AVANZ.','DIFÍCIL'];
+  ctx.fillStyle='#232a52';rr(760,372,140,20,8);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(760,372,140,20,8);ctx.stroke();
+  txt(md.k==='1p'?'DIFICULTAD':md.k==='copa'?'COPA: 4 PARTIDOS':'SIN CPU',830,383,11,'#ffd166',null,null);
+  ctx.fillStyle='rgba(0,0,0,0.35)';rr(712,396,236,58,14);ctx.fill();
+  ctx.fillStyle='#2f3f9e';rr(712,390,236,58,14);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(712,390,236,58,14);ctx.stroke();
+  for(let i=0;i<4;i++){
+    const x=720+i*56,sel=md.k==='1p'&&(save.lob.d|0)===i,dim=md.k!=='1p'&&md.k!=='copa';
+    ctx.globalAlpha=dim?0.3:1;
+    ctx.fillStyle=dcol[i];rr(x,397,52,44,9);ctx.fill();
+    ctx.lineWidth=sel?4:2;ctx.strokeStyle=sel?'#fff':CFG.OUT;rr(x,397,52,44,9);ctx.stroke();
+    txt(md.k==='copa'?String(i+1):(sel?'★':'·'),x+26,412,sel?18:16,'#fff',null,CFG.OUT,3);
+    txt(dn[i],x+26,431,8.5,'#fff',null,CFG.OUT,3);
+    ctx.globalAlpha=1;
+    if(md.k==='1p')uiBtns.push({x:x-2,y:392,w:56,h:54,v:curView,cb:()=>{save.lob.d=i;saveStore();}});
+  }
+  // ---- modo de juego (a la izquierda de JUGAR): abre la pantalla de modos
+  ctx.fillStyle='rgba(0,0,0,0.35)';rr(368,484,334,48,14);ctx.fill();
+  ctx.fillStyle='#232a52';rr(368,478,334,48,14);ctx.fill();
+  ctx.fillStyle=md.col;rr(616,478,86,48,14);ctx.fill();
+  ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(368,478,334,48,14);ctx.stroke();
+  txt(md.ic,396,503,24,'#fff',null,null);
+  txt(md.n,422,495,19,'#fff','left',CFG.OUT,4);txt(md.sub,422,514,9.5,'#ffd166','left',null);
+  txt('CAMBIAR',659,503,12,'#fff',null,CFG.OUT,3);
+  uiBtns.push({x:368,y:474,w:334,h:56,v:curView,cb:()=>{state='modo';}});
+  // ---- JUGAR (abajo a la derecha)
+  const s=1+Math.sin(clock*5)*0.02;
+  ctx.save();ctx.translate(830,497);ctx.scale(s,s);ctx.translate(-830,-497);
+  button(712,466,236,62,'',()=>lobbyPlay(),{col:'#06d6a0'});
+  txt('JUGAR',830,DESKTOP?491:497,36,'#fff',null,CFG.OUT,7);
+  if(DESKTOP)txt('ENTER',830,517,9.5,'#fff',null,CFG.OUT,3);
   ctx.restore();
-  if(menuToast.t>0){menuToast.t-=1/60;ctx.fillStyle='rgba(16,20,46,0.92)';rr(330,494,600,34,17);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#ffd166';rr(330,494,600,34,17);ctx.stroke();txt(menuToast.msg,630,512,15,'#ffd166',null,null);}
+  if(menuToast.t>0){menuToast.t-=1/60;ctx.fillStyle='rgba(16,20,46,0.92)';rr(190,76,580,32,16);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#ffd166';rr(190,76,580,32,16);ctx.stroke();txt(menuToast.msg,480,93,14.5,'#ffd166',null,null);}
+}
+// ---- Pantalla para elegir el tipo de juego: una tarjeta grande por modo
+function drawModo(){
+  menuBg();backBtn(()=>{state='inicio';});
+  txt('ELIGE EL MODO DE JUEGO',520,46,34,'#ffd166');
+  const L=lobModes(),n=L.length,W=n===4?212:270,GAP=16,H=330,x0=480-(n*W+(n-1)*GAP)/2,y=92,cur=lobMode().k;
+  L.forEach((q,i)=>{
+    const x=x0+i*(W+GAP),sel=q.k===cur,cxm=x+W/2;
+    ctx.fillStyle='rgba(0,0,0,0.35)';rr(x,y+8,W,H,20);ctx.fill();
+    ctx.fillStyle=q.col;rr(x,y,W,H,20);ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.16)';rr(x+8,y+8,W-16,150,14);ctx.fill();
+    ctx.lineWidth=sel?7:4;ctx.strokeStyle=sel?'#ffd166':CFG.OUT;rr(x,y,W,H,20);ctx.stroke();
+    // dibujo de cada modo
+    ctx.save();ctx.beginPath();rr(x+8,y+8,W-16,196,14);ctx.clip();
+    if(q.k==='1p'){drawChar(cxm-34,y+196,1.25,1,TEAMS[teamSel[0]]||TEAMS[0],{run:0,t:clock});drawChar(cxm+40,y+196,1.25,-1,TEAMS[5],{run:0,t:clock+1});txt('CPU',cxm+40,y+60,12,'#fff',null,CFG.OUT,3);}
+    else if(q.k==='copa'){txt('🏆',cxm,y+108,96,'#fff',null,null);}
+    else if(q.k==='2p'){drawChar(cxm-36,y+196,1.25,1,TEAMS[0],{run:0,t:clock});drawChar(cxm+36,y+196,1.25,-1,TEAMS[3],{run:0,t:clock+1});txt('J1',cxm-36,y+60,12,'#fff',null,CFG.OUT,3);txt('J2',cxm+36,y+60,12,'#fff',null,CFG.OUT,3);}
+    else{drawChar(cxm-40,y+196,1.2,1,TEAMS[6],{run:0,t:clock});drawChar(cxm+40,y+196,1.2,-1,TEAMS[4],{run:0,t:clock+1});txt('🌐',cxm,y+70,34,'#fff',null,null);}
+    ctx.restore();
+    txt(q.n,cxm,y+232,n===4?23:27,'#fff',null,CFG.OUT,5);
+    const d={'1p':['Tú contra la CPU','Elige la dificultad'],'copa':['4 partidos seguidos','Copas ganadas: '+save.cups],'2p':DESKTOP?['Misma computadora','Cada quien con sus teclas']:['Mismo dispositivo','Frente a frente'],'net':['Dos dispositivos','Con código de sala']}[q.k];
+    txt(d[0],cxm,y+264,13,'#fff',null,CFG.OUT,3);txt(d[1],cxm,y+284,12,'#ffe9a8',null,CFG.OUT,3);
+    if(sel){ctx.fillStyle='#ffd166';rr(cxm-52,y+H-34,104,24,12);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(cxm-52,y+H-34,104,24,12);ctx.stroke();txt('✓ ELEGIDO',cxm,y+H-22,11.5,'#10142e',null,null);}
+    uiBtns.push({x,y,w:W,h:H,v:curView,cb:()=>{save.lob.m=i;saveStore();state='inicio';}});
+  });
+  if(save.cheat)txt('El modo en línea se apaga mientras tengas el desbloqueo sin jugar',480,452,14,'#e8eaf6',null,CFG.OUT,4);
+  txt('Toca un modo para elegirlo y regresar',480,490,14,'#fff',null,CFG.OUT,3);
 }
 const UPD={remote:0,at:0};
 function updReady(){return !!window.__BUILD&&UPD.remote>window.__BUILD&&state==='inicio';}
@@ -1853,22 +1903,6 @@ function checkUpdate(){
   if(!window.__BUILD)return;
   const now=performance.now();if(UPD.at&&now-UPD.at<45000)return;UPD.at=now;
   try{fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>{UPD.remote=+j.v||0;}).catch(()=>{});}catch(e){}
-}
-function drawModo(){
-  menuBg();backBtn(()=>{state='inicio';});
-  txt('MODO DE JUEGO',480,80,46,'#ffd166');
-  const on=!save.cheat;           // con el desbloqueo sin jugar no hay modo en línea
-  const x1=on?48:170,x2=on?344:518,c1=x1+136,c2=x2+136;
-  button(x1,170,272,230,'',()=>{netLeave();mode=1;pickStep=0;layoutControls();state='equipos';},{col:'#3a86ff'});
-  button(x2,170,272,230,'',()=>{netLeave();mode=2;pickStep=0;layoutControls();state='equipos';},{col:'#ff4d6d'});
-  if(on)button(640,170,272,230,'',()=>{netLeave();mode=3;pickStep=0;layoutControls();state='equipos';},{col:'#06a77d'});
-  drawChar(c1,326,1.2,1,TEAMS[1],{run:0,t:clock});
-  txt('1 JUGADOR',c1,352,26,'#fff');txt('vs CPU',c1,380,17,'#fff',null,CFG.OUT,4);
-  drawChar(c2-34,326,1.1,1,TEAMS[0],{run:0,t:clock});drawChar(c2+34,326,1.1,-1,TEAMS[3],{run:0,t:clock+1});
-  txt('2 JUGADORES',c2,352,26,'#fff');txt(DESKTOP?'misma computadora, con teclado':'mismo iPad, frente a frente',c2,380,15,'#fff',null,CFG.OUT,4);
-  if(on){drawChar(742,326,1.1,1,TEAMS[6],{run:0,t:clock});drawChar(810,326,1.1,-1,TEAMS[4],{run:0,t:clock+1});
-    txt('EN LÍNEA',776,352,26,'#fff');txt('dos dispositivos',776,380,17,'#fff',null,CFG.OUT,4);}
-  else txt('El modo en línea se apaga mientras tengas el desbloqueo sin jugar',480,440,15,'#e8eaf6',null,CFG.OUT,4);
 }
 function drawOnline(){
   menuBg();
