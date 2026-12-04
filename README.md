@@ -2,7 +2,7 @@
 
 Un juego de basket estilo FIFA en línea y offline fácil de jugar.
 
-**Jugar:** https://rhbarbosa.github.io/canasta-loca/
+**Jugar:** https://rhbarbosa.github.io/Canasta-loca/
 
 - 1 jugador contra la CPU (4 dificultades y modo Copa)
 - 2 jugadores en el mismo dispositivo, frente a frente

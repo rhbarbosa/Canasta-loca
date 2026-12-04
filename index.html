@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796350786;
+<script>window.__BUILD=1796420536;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -621,7 +621,7 @@ function cpuThink(p,dt){
       const blocked=Math.abs(o.x-p.x)<(p.w+o.w)/2+26&&sign(o.x-p.x)===dir&&o.y>p.y-p.h;
       if(blocked)c.stuck+=d.react;else c.stuck=0;
       const must=p.holdT>5||c.stuck>0.5;
-      if(Math.abs(o.x-p.x)<CFG.STEAL_RANGE+10&&o.stealCd<=0.15&&p.protCd<=0&&Math.random()<d.prot)p.in.steal=true;
+      if(Math.abs(o.x-p.x)<CFG.STEAL_RANGE+10+(p.w+o.w)/2-CFG.P_W&&o.stealCd<=0.15&&p.protCd<=0&&Math.random()<d.prot)p.in.steal=true;
       // con resortes activos, a veces busca el que le queda de camino (necesita distancia para brincar y caerle encima)
       let viaSpring=false;c.springX=null;
       if(G.springOn&&!must&&c.useSpring){
@@ -639,7 +639,7 @@ function cpuThink(p,dt){
     }else if(o.hasBall){
       const tx=o.x+sign(o.hoop.x-o.x)*62,dx=tx-p.x;
       c.mx=Math.abs(dx)>14?sign(dx):0;
-      if(Math.abs(o.x-p.x)<CFG.STEAL_RANGE-2&&Math.abs(o.y-p.y)<70&&p.stealCd<=0&&Math.random()<d.stealP)p.in.steal=true;
+      if(Math.abs(o.x-p.x)<CFG.STEAL_RANGE-2+(p.w+o.w)/2-CFG.P_W&&Math.abs(o.y-p.y)<70&&p.stealCd<=0&&Math.random()<d.stealP)p.in.steal=true;
     }else{
       const tx=ball.x+ball.vx*0.25,dx=tx-p.x;
       c.mx=Math.abs(dx)>10?sign(dx):0;
@@ -718,7 +718,7 @@ function stepPowers(dt){
     if(!on||sp.cd>0||G.phase!=='play')continue;
     for(const p of players){
       if(p.landed&&p.onGround&&p.dunkT<=0&&p.stun<=0&&Math.abs(p.x-sp.x)<CFG.SPRING_W){
-        p.vy=-Math.min(M.jumpV*CFG.SPRING_V,Math.sqrt(2*M.g*CFG.SPRING_MAXH));p.onGround=false;   // tope de altura para no salir de la pantallap.airJ=0;p.springT=3;sp.cd=CFG.SPRING_CD;sp.anim=0.35;
+        p.vy=-Math.min(M.jumpV*CFG.SPRING_V,Math.sqrt(2*M.g*CFG.SPRING_MAXH));p.onGround=false;p.airJ=0;p.springT=3;sp.cd=CFG.SPRING_CD;sp.anim=0.35;   // tope de altura para no salir de la pantalla
         tone(300,0.25,'sine',0.1,900);
         for(let i=0;i<8;i++)parts.push({x:sp.x+rnd(-16,16),y:CFG.FLOOR,vx:rnd(-120,120),vy:rnd(-160,-30),life:0.4,c:'#ffffff',s:rnd(3,5),g:300});
         break;
@@ -984,6 +984,7 @@ async function netOpen(role,code){
   NET.ui=role==='host'?'host':'wait';
 }
 function netLeave(){
+  if(NET.prevTest!==undefined){setTest(NET.prevTest);NET.prevTest=undefined;}
   const chans=NET.chans||[],nr=NET.nr;
   for(const c of chans){
     try{if(c.unsub)c.unsub();}catch(e){}
@@ -1033,6 +1034,7 @@ function netSnap(){
     f:floats.slice(-4).map(f=>[NR1(f.x),NR1(f.y),f.s,NR2(f.life),f.c,f.size])};
 }
 function netStartGuest(c){
+  if(NET.prevTest===undefined)NET.prevTest=testMode;   // se recuerda la edición propia para regresarla al salir
   setTest(!!c.tv);
   NET.teams=[0,1].map(i=>{const cd=c.ct&&c.ct[i]?cleanCustom(c.ct[i]):null;return cd?teamFrom(cd,true):null;});
   teamSel=[c.tm[0]|0,c.tm[1]|0];mode=3;layoutControls();startMatch();
@@ -1208,7 +1210,7 @@ function pointerDown(id,x,y,v){
   let best=null,bd=1e9;
   for(const b of cs.btns){
     const d=Math.hypot(x-b.x,y-b.y);
-    if(b.key==='boots'&&!bootsOn(players[i]))continue;
+    if(b.key==='boots'&&!bootsOn(players[mode===2?i:localIdx()]))continue;
     if(d<b.r*1.3&&d<bd){bd=d;best=b;}
   }
   if(best){best.pid=id;best.down=true;players[i].in[best.key]=true;return;}
@@ -1938,7 +1940,7 @@ function drawEditor(){
   lab('BOTAS',431);
   if(canBoots())button(SX,414,200,34,ed.boots?'CON BOTAS ✓':'SIN BOTAS',()=>{ed.boots=!ed.boots;},{col:ed.boots?'#f4b400':'#5a6078',size:16});
   else txt('🔒 Gana la Copa 5 veces (llevas '+save.cups+')',SX,431,14,'#c9cde6','left',CFG.OUT,3);
-  if(canBoots())txt('Súper botas 7 s; al usarlas, el rival también',SX+212,431,11,'#c9cde6','left',CFG.OUT,3);
+  if(canBoots())txt('Súper botas 7 s: más velocidad, salto y puntería',SX+212,431,11,'#c9cde6','left',CFG.OUT,3);
   button(600,462,240,56,'GUARDAR',()=>{save.custom=cleanCustom(ed);saveStore();syncCustom();ed=null;state='equipos';},{col:'#06d6a0',size:26});
 }
 function drawDificultad(){
