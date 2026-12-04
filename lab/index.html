@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796424032;
+<script>window.__BUILD=1796424525;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -420,15 +420,16 @@ function cleanKeys(o){return KEYDEF.map((d,i)=>{const q={};for(const a in d){con
 function keyName(k){return ({ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',' ':'ESPACIO',Control:'CTRL',Backspace:'BORRAR'})[k]||k.toUpperCase();}
 const keyEdit={open:false,sel:null,msg:'',msgT:0};
 const RESERVED=['c','u'];
-const save={cups:0,cheat:false,custom:null,keys:cleanKeys(null),pauseKey:'p'};
+const save={cups:0,cheat:false,custom:null,keys:cleanKeys(null),pauseKey:'p',lob:{m:0,t:0,d:1}};
 const idx=(v,n)=>{v=v|0;return v<0||v>=n?0:v;};
 function cleanCustom(c){
   if(!c||typeof c!=='object')return null;
   return {na:idx(c.na,ED.NA.length),nb:idx(c.nb,ED.NB.length),c1:idx(c.c1,ED.COL.length),c2:idx(c.c2,ED.COL.length),
     skin:idx(c.skin,ED.SKIN.length),hair:idx(c.hair,ED.HAIR.length),emb:idx(c.emb,16),boots:!!c.boots};
 }
-try{const raw=localStorage.getItem('canastaLocaLab')||localStorage.getItem('canastaLoca2');if(raw){const o=JSON.parse(raw);save.cups=Math.max(0,o.cups|0);save.cheat=!!o.cheat;save.custom=cleanCustom(o.custom);save.keys=cleanKeys(o.keys);if(typeof o.pauseKey==='string'&&o.pauseKey.length>0&&o.pauseKey.length<=14&&o.pauseKey!=='c'&&o.pauseKey!=='u')save.pauseKey=o.pauseKey;}}catch(e){}
+try{const raw=localStorage.getItem('canastaLocaLab')||localStorage.getItem('canastaLoca2');if(raw){const o=JSON.parse(raw);save.cups=Math.max(0,o.cups|0);save.cheat=!!o.cheat;save.custom=cleanCustom(o.custom);save.keys=cleanKeys(o.keys);if(o.lob&&typeof o.lob==='object')save.lob={m:Math.max(0,o.lob.m|0),t:clamp(o.lob.t|0,0,8),d:clamp(o.lob.d|0,0,3)};if(typeof o.pauseKey==='string'&&o.pauseKey.length>0&&o.pauseKey.length<=14&&o.pauseKey!=='c'&&o.pauseKey!=='u')save.pauseKey=o.pauseKey;}}catch(e){}
 function saveStore(){try{localStorage.setItem('canastaLocaLab',JSON.stringify(save));}catch(e){}}
+teamSel[0]=save.lob.t;   // el lobby recuerda tu equipo
 const canCreate=()=>save.cups>=1||save.cheat;            // ganar la Copa una vez (o el botón de la versión de prueba)
 const canBoots=()=>save.cups>=5||save.cheat;             // ganar la Copa cinco veces
 // ¿Este jugador tiene el botón de botas? En la versión de prueba, todos; en el original, solo un equipo propio con botas.
@@ -1282,6 +1283,7 @@ window.addEventListener('keydown',e=>{
   if(e.repeat)return;keys[k]=true;
   // teclas generales: P pausa/continuar · C pantalla completa · U actualizar (cuando hay versión nueva)
   if(k==='c'&&fsSupported()){wantFS=true;fsRun();return;}
+  if(k==='Enter'&&state==='inicio'){lobbyPlay();return;}
   if(k==='u'&&updReady()){try{location.replace(location.pathname+'?v='+UPD.remote);}catch(_){}return;}
   if(k===save.pauseKey&&state==='partido'&&G&&!keyEdit.open){
     if(mode===3)NET.menu=!NET.menu;else paused=!paused;
@@ -1758,50 +1760,92 @@ function menuBg(){
   ctx.fillStyle='rgba(10,13,40,0.62)';ctx.fillRect(0,-200,CFG.W,CFG.H+400);
 }
 function backBtn(cb){button(24,22,130,46,'‹ ATRÁS',cb,{col:'#5c6bc0',size:18});}
+// ================= LOBBY (pantalla principal) =================
+// Tu jugador al centro, JUGAR abajo a la izquierda y a la derecha el panel para elegir equipo, modo y dificultad.
+let lobPick=false,edBack='equipos';
+function lobModes(){
+  const L=[{k:'1p',n:'1 JUGADOR',sub:'Contra la CPU',ic:'🎮',col:'#3a86ff'},{k:'copa',n:'COPA',sub:'4 rivales seguidos · copas: '+save.cups,ic:'🏆',col:'#7b3fe4'},
+           {k:'2p',n:'2 JUGADORES',sub:DESKTOP?'Misma computadora, con teclado':'Mismo dispositivo, frente a frente',ic:'👥',col:'#ff4d6d'}];
+  if(!save.cheat)L.push({k:'net',n:'EN LÍNEA',sub:'Dos dispositivos, con código de sala',ic:'🌐',col:'#06a77d'});
+  return L;
+}
+function lobMode(){const L=lobModes();return L[((save.lob.m|0)%L.length+L.length)%L.length];}
+function lobSave(){save.lob.t=teamSel[0];saveStore();}
+function lobbyPlay(){
+  const k=lobMode().k;netLeave();
+  if(!TEAMS[teamSel[0]])teamSel[0]=0;
+  if(k==='1p'||k==='copa'){
+    mode=1;const i=teamSel[0];let r=i>=8?Math.floor(Math.random()*8):Math.floor(Math.random()*7);if(i<8&&r>=i)r++;teamSel[1]=r;layoutControls();
+    if(k==='copa'){cup.on=true;cup.round=0;startCupRound();}else{cup.on=false;diffSel=save.lob.d|0;startMatch();}
+  }else if(k==='2p'){mode=2;pickStep=1;lobPick=false;layoutControls();state='equipos';}
+  else{mode=3;layoutControls();NET.ui='menu';NET.msg='';state='online';}
+}
+function lobRow(y,h,col,tag,val,sub,cb,icon){
+  const X=510,W=434;
+  button(X,y,W,h,'',cb,{col});
+  let tx=X+22;
+  if(icon!==undefined&&icon!==null){if(typeof icon==='string'){txt(icon,X+36,y+h/2+1,26,'#fff',null,null);}else icon(X+36,y+h/2);tx=X+70;}
+  txt(tag,tx,y+17,11,'rgba(255,255,255,0.85)','left',CFG.OUT,3);
+  txt(val,tx,y+(sub?34:38),sub?19:21,'#fff','left',CFG.OUT,4);
+  if(sub)txt(sub,tx,y+51,10.5,'#fff','left',CFG.OUT,3);
+  txt('›',X+W-24,y+h/2,30,'#fff',null,CFG.OUT,4);
+}
 function drawInicio(){
   menuBg();
-  const b=Math.sin(clock*2.5)*6;
-  ctx.save();ctx.translate(480,150+b);ctx.rotate(-0.04);
-  txt('CANASTA',0,-38,92,'#ffb703',null,CFG.OUT,16);txt('LOCA',0,52,104,'#ff5a1f',null,CFG.OUT,16);
+  if(!TEAMS[teamSel[0]])teamSel[0]=0;
+  const tm=TEAMS[teamSel[0]],md=lobMode();
+  // logo
+  const b=Math.sin(clock*2.5)*3;
+  ctx.save();ctx.translate(150,50+b);ctx.rotate(-0.04);
+  txt('CANASTA',0,-16,40,'#ffb703',null,CFG.OUT,9);txt('LOCA',0,24,46,'#ff5a1f',null,CFG.OUT,9);
   ctx.restore();
-  txt('1 CONTRA 1 · 6 MODIFICACIONES POR PARTIDO',480,268,18,'#fff',null,CFG.OUT,4);
-  // LABORATORIO: copia para experimentar; el juego original vive aparte y no se toca
-  ctx.fillStyle='#7b3fe4';rr(694,14,250,62,16);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(694,14,250,62,16);ctx.stroke();
-  txt('🧪 LABORATORIO',819,36,18,'#fff',null,CFG.OUT,4);
-  txt(window.__BUILD?'Toca para ir al juego original':'Copia para experimentar',819,58,11,'#fff',null,CFG.OUT,3);
-  if(window.__BUILD)uiBtns.push({x:694,y:14,w:250,h:62,v:curView,cb:()=>{try{location.href='../';}catch(e){}}});
-  if(testMode){ctx.fillStyle='#e63946';rr(350,286,260,30,15);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(350,286,260,30,15);ctx.stroke();
-    txt('VERSIÓN DE PRUEBA'+(save.cheat?' 🔓':''),480,302,17,'#fff',null,null);
-    // tocar la etiqueta desbloquea crear equipo y botas sin tener que ganar la Copa
-    uiBtns.push({x:350,y:280,w:260,h:42,v:curView,cb:()=>{
-      // la etiqueta enciende y apaga el desbloqueo sin jugar (lo ganado con copas no se pierde)
+  // edición de prueba: etiqueta que enciende y apaga el desbloqueo sin jugar
+  if(testMode){ctx.fillStyle='#e63946';rr(24,104,252,28,14);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(24,104,252,28,14);ctx.stroke();
+    txt('VERSIÓN DE PRUEBA'+(save.cheat?' 🔓':''),150,119,15,'#fff',null,null);
+    uiBtns.push({x:24,y:98,w:252,h:40,v:curView,cb:()=>{
       save.cheat=!save.cheat;saveStore();syncCustom();
       for(let i=0;i<2;i++)if(teamSel[i]>7&&!TEAMS[teamSel[i]])teamSel[i]=i;
       menuToast=save.cheat?{msg:'¡Desbloqueado! Ya puedes crear tu equipo y ponerle botas',t:3.5}:{msg:'Bloqueado otra vez: el equipo y las botas se ganan con la Copa',t:3.5};
     }});}
-  if(menuToast.t>0){menuToast.t-=1/60;ctx.fillStyle='rgba(16,20,46,0.92)';rr(190,494,580,34,17);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#ffd166';rr(190,494,580,34,17);ctx.stroke();txt(menuToast.msg,480,512,15,'#ffd166',null,null);}
-  // esquina superior izquierda: cambiar de edición sin salir del juego
-  if(testMode){
-    button(16,14,250,62,'',()=>{setTest(false);},{col:'#3a86ff'});
-    txt('‹ JUEGO ORIGINAL',141,36,18,'#fff',null,CFG.OUT,4);
-    txt('Volver al juego sin las novedades',141,58,11,'#fff',null,CFG.OUT,3);
-  }else{
-    button(16,14,250,62,'',()=>{setTest(true);},{col:'#e63946'});
-    txt('VERSIÓN DE PRUEBA',141,34,18,'#fff',null,CFG.OUT,4);
-    txt('Novedades que probablemente',141,52,10.5,'#fff',null,CFG.OUT,3);
-    txt('se agreguen al juego original',141,64,10.5,'#fff',null,CFG.OUT,3);
-  }
-  drawChar(170,455,1.5,1,TEAMS[0],{run:clock*7,moving:true,ball:true,t:clock});
-  drawChar(790,455,1.5,-1,TEAMS[1],{run:0,celeb:1,t:clock});
-  const s=1+Math.sin(clock*5)*0.03;
-  ctx.save();ctx.translate(480,370);ctx.scale(s,s);ctx.translate(-480,-370);
-  button(340,330,280,84,'JUGAR',()=>{state='modo';},{size:42,col:'#06d6a0'});
-  ctx.restore();
-  // versión web: si hay una versión más nueva publicada aparece ACTUALIZAR (y desaparece al actualizar)
+  txt('🏆 Copas: '+save.cups,150,testMode?152:118,15,'#ffd166',null,CFG.OUT,3);
+  // tu jugador al centro (tocarlo abre la elección de equipo)
+  const cx=400,fy=452;
+  ctx.fillStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.ellipse(cx,fy+4,120,26,0,0,7);ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(cx,fy+4,62,12,0,0,7);ctx.fill();
+  drawChar(cx,fy,2.4,1,tm,{run:0,t:clock,celeb:(Math.sin(clock*0.9)>0.93)?1:0});
+  ctx.fillStyle=tm.c1;rr(cx-100,180,200,30,15);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(cx-100,180,200,30,15);ctx.stroke();
+  txt(tm.n.toUpperCase(),cx,196,tm.n.length>16?12.5:15,'#fff',null,CFG.OUT,4);
+  uiBtns.push({x:cx-110,y:fy-240,w:220,h:300,v:curView,cb:()=>{lobPick=true;pickStep=0;state='equipos';}});
+  // ---- panel derecho
+  ctx.fillStyle='#7b3fe4';rr(694,14,250,62,16);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(694,14,250,62,16);ctx.stroke();
+  txt('🧪 LABORATORIO',819,36,18,'#fff',null,CFG.OUT,4);
+  txt(window.__BUILD?'Toca para ir al juego original':'Copia para experimentar',819,58,11,'#fff',null,CFG.OUT,3);
+  if(window.__BUILD)uiBtns.push({x:694,y:14,w:250,h:62,v:curView,cb:()=>{try{location.href='../';}catch(e){}}});
+  ctx.fillStyle='rgba(8,10,28,0.45)';rr(500,84,454,372,20);ctx.fill();
+  lobRow(94,62,tm.c1,'EQUIPO',tm.n.toUpperCase(),null,()=>{lobPick=true;pickStep=0;state='equipos';},(x,y)=>emblem(embOf(tm),x,y,17,tm.c2));
+  lobRow(162,62,md.col,'MODO DE JUEGO',md.n,md.sub,()=>{save.lob.m=((save.lob.m|0)+1)%lobModes().length;saveStore();},md.ic);
+  const dcol=['#06d6a0','#ffb703','#f3722c','#ef476f'],dsub=['Para empezar','Buen reto','Ya cuesta','Solo expertos'];
+  if(md.k==='1p'){const d=clamp(save.lob.d|0,0,3);lobRow(230,62,dcol[d],'DIFICULTAD',DIFFS[d].n,dsub[d],()=>{save.lob.d=((save.lob.d|0)+1)%4;saveStore();},'🎯');}
+  else{ctx.fillStyle='rgba(255,255,255,0.08)';rr(510,230,434,62,16);ctx.fill();
+    txt(md.k==='copa'?'Dificultad: Fácil → Normal → Avanzado → Difícil':md.k==='2p'?'Sin CPU: juegan dos personas':'Sin CPU: juegas contra otra persona',727,262,14,'#e8eaf6',null,CFG.OUT,3);}
+  const mine=TEAMS[8],ok=canCreate();
+  lobRow(298,62,ok?'#5c6bc0':'#3a3f52','MI EQUIPO',mine?'EDITAR MI EQUIPO':(ok?'CREAR MI EQUIPO':'BLOQUEADO'),mine?mine.n:(ok?'Nombre, colores, logo'+(canBoots()?' y botas':''):'Gana la Copa para crearlo'),()=>{if(canCreate()){edBack='inicio';openEditor();}else menuToast={msg:'Gana la Copa para crear tu equipo',t:3};},ok?'✏️':'🔒');
+  // fila chica: edición y pantalla completa
+  const half=fsSupported()?213:434;
+  button(510,368,half,48,testMode?'‹ JUEGO ORIGINAL':'VERSIÓN DE PRUEBA',()=>{setTest(!testMode);},{col:testMode?'#3a86ff':'#e63946',size:16});
+  if(fsSupported())button(731,368,213,48,(fsActive()?'SALIR PANT. COMPLETA':'PANTALLA COMPLETA')+(DESKTOP?' (C)':''),()=>{wantFS=true;},{col:'#5c6bc0',size:fsActive()?12.5:14});
+  txt(testMode?'Edición de prueba: resortes y botas para todos':'Edición original',727,436,11.5,'#e8eaf6',null,CFG.OUT,3);
+  // ---- JUGAR abajo a la izquierda
   checkUpdate();
   const hayNueva=updReady();
-  if(hayNueva)button(350,424,260,46,DESKTOP?'⟳ ACTUALIZAR JUEGO (U)':'⟳ ACTUALIZAR JUEGO',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:19});
-  if(fsSupported())button(350,hayNueva?478:436,260,hayNueva?44:50,(fsActive()?'SALIR DE PANTALLA COMPLETA':'PANTALLA COMPLETA')+(DESKTOP?' (C)':''),()=>{wantFS=true;},{col:'#5c6bc0',size:fsActive()?14:DESKTOP?17:18});
+  if(hayNueva)button(24,378,280,42,DESKTOP?'⟳ ACTUALIZAR JUEGO (U)':'⟳ ACTUALIZAR JUEGO',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:17});
+  const s=1+Math.sin(clock*5)*0.025;
+  ctx.save();ctx.translate(164,482);ctx.scale(s,s);ctx.translate(-164,-482);
+  button(24,438,280,88,'',()=>lobbyPlay(),{col:'#06d6a0'});
+  txt('JUGAR',164,470,44,'#fff',null,CFG.OUT,8);
+  txt(md.n+(md.k==='1p'?' · '+DIFFS[clamp(save.lob.d|0,0,3)].n:'')+(DESKTOP?'  (ENTER)':''),164,506,12.5,'#fff',null,CFG.OUT,3);
+  ctx.restore();
+  if(menuToast.t>0){menuToast.t-=1/60;ctx.fillStyle='rgba(16,20,46,0.92)';rr(330,494,600,34,17);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#ffd166';rr(330,494,600,34,17);ctx.stroke();txt(menuToast.msg,630,512,15,'#ffd166',null,null);}
 }
 const UPD={remote:0,at:0};
 function updReady(){return !!window.__BUILD&&UPD.remote>window.__BUILD&&state==='inicio';}
@@ -1828,7 +1872,7 @@ function drawModo(){
 }
 function drawOnline(){
   menuBg();
-  backBtn(()=>{if(NET.ui==='menu'){state='equipos';}else{netLeave();NET.ui='menu';NET.msg='';}});
+  backBtn(()=>{if(NET.ui==='menu'){state='inicio';}else{netLeave();NET.ui='menu';NET.msg='';}});
   txt('JUGAR EN LÍNEA',520,50,36,'#ffd166');
   const u=NET.ui;
   if(u==='menu'){
@@ -1885,8 +1929,8 @@ function teamCard(tm,i,cx,cy,CW,CH,dim){
 }
 function openEditor(){ed=save.custom?Object.assign({},save.custom):{na:0,nb:0,c1:5,c2:2,skin:1,hair:1,emb:5,boots:false};state='editor';}
 function drawEquipos(){
-  menuBg();backBtn(()=>{if(pickStep===1)pickStep=0;else state='modo';});
-  const who=mode!==2?'ELIGE TU EQUIPO':(pickStep===0?'JUGADOR 1: ELIGE EQUIPO':'JUGADOR 2: ELIGE EQUIPO');
+  menuBg();backBtn(()=>{state='inicio';});
+  const who=(lobPick||mode!==2)?'ELIGE TU EQUIPO':(pickStep===0?'JUGADOR 1: ELIGE EQUIPO':'JUGADOR 2: ELIGE EQUIPO');
   txt(who,540,46,32,pickStep===0?'#8ab8ff':'#ff9db0');
   const CW=170,CH=204,GX=10,pos=i=>[35+(i%5)*(CW+GX),88+Math.floor(i/5)*(CH+12)];
   for(let i=0;i<8;i++){
@@ -1915,6 +1959,7 @@ function drawEquipos(){
 }
 function pickTeam(i){
   if(!TEAMS[i])return;
+  if(lobPick){teamSel[0]=i;lobSave();state='inicio';return;}
   if(mode===1){
     teamSel[0]=i;let r=i>=8?Math.floor(Math.random()*8):Math.floor(Math.random()*7);if(i<8&&r>=i)r++;teamSel[1]=r;state='dificultad';
   }else if(mode===3){teamSel[0]=i;NET.ui='menu';NET.msg='';state='online';}
@@ -1923,7 +1968,7 @@ function pickTeam(i){
 }
 // ---- Editor del equipo propio
 function drawEditor(){
-  menuBg();backBtn(()=>{ed=null;state='equipos';});
+  menuBg();backBtn(()=>{ed=null;state=edBack;edBack='equipos';});
   txt('CREA TU EQUIPO',560,44,34,'#ffd166');
   const tm=teamFrom(ed);tm.boots=ed.boots&&canBoots();
   // vista previa
@@ -1958,7 +2003,7 @@ function drawEditor(){
   if(canBoots())button(SX,414,200,34,ed.boots?'CON BOTAS ✓':'SIN BOTAS',()=>{ed.boots=!ed.boots;},{col:ed.boots?'#f4b400':'#5a6078',size:16});
   else txt('🔒 Gana la Copa 5 veces (llevas '+save.cups+')',SX,431,14,'#c9cde6','left',CFG.OUT,3);
   if(canBoots())txt('Súper botas 7 s: más velocidad, salto y puntería',SX+212,431,11,'#c9cde6','left',CFG.OUT,3);
-  button(600,462,240,56,'GUARDAR',()=>{save.custom=cleanCustom(ed);saveStore();syncCustom();ed=null;state='equipos';},{col:'#06d6a0',size:26});
+  button(600,462,240,56,'GUARDAR',()=>{save.custom=cleanCustom(ed);syncCustom();ed=null;if(edBack==='inicio'){teamSel[0]=8;save.lob.t=8;}saveStore();state=edBack;edBack='equipos';},{col:'#06d6a0',size:26});
 }
 function drawDificultad(){
   menuBg();backBtn(()=>{state='equipos';});
