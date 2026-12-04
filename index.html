@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796420536;
+<script>window.__BUILD=1796423143;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -221,7 +221,7 @@ const CFG={
   SPRING_X:[300,660],SPRING_FROM:45,SPRING_TO:65,SPRING_V:1.5,SPRING_PCT:1.5,SPRING_DUNK:1.6,SPRING_CD:2.5,SPRING_W:30,SPRING_MAXH:360,
   BOOT_NEED:3,BOOT_T:7,BOOT_SPEED:1.3,BOOT_JUMP:1.25,BOOT_PCT:1.3,
   NOBALL_SPEED:1.12,DJUMP_H:0.375,DUNK_R:115,DUNK_T:0.16,DUNK_REACH:45,GUARD_T:0.35,GUARD_CD:0.6,GUARD_EXT:34,PROT_T:0.5,PROT_CD:1.6,WIND:130,START_X:230,DEF_GAP:170,
-  PCT:[[0,0.92],[200,0.84],[330,0.62],[420,0.4],[640,0.3]],APEX_MUL:1.2,GUARDED_MUL:0.65,STEAL_T:0.25,STEAL_CD:1,STEAL_RANGE:60,STEAL_P:0.6,STUN:0.4,NO_PICK:0.4,BLOCK_T:0.3,
+  PCT:[[0,0.92],[200,0.84],[330,0.55],[420,0.4],[640,0.3]],APEX_MUL:1.2,GUARDED_MUL:0.65,STEAL_T:0.25,STEAL_CD:1,STEAL_RANGE:60,STEAL_P:0.6,STUN:0.4,NO_PICK:0.4,BLOCK_T:0.3,
   OUT:'#1a1a2e'
 };
 const DIFFS=[
@@ -373,7 +373,7 @@ function musStep(s,t,sd,hot){
 }
 function musicTick(){
   if(!AC||AC.state!=='running')return;
-  const on=state==='partido'&&G&&!paused&&!muted&&G.phase!=='end';
+  const on=state==='partido'&&G&&!paused&&!muted&&G.phase!=='end'&&!(rotOn&&mode!==3)&&!(mode===3&&NET.both);
   if(!on){MUS.was=false;return;}
   try{
     if(!MUS.g){
@@ -392,7 +392,7 @@ function musicTick(){
 
 /* ================= ESTADO GLOBAL ================= */
 let state='inicio';           // inicio, modo, equipos, dificultad, partido, resultado
-let paused=false,rotateDismissed=false;
+let paused=false,rotateDismissed=false,rotDis2=false,rotOn=false;
 let mode=1;                   // 1 = vs CPU, 2 = dos jugadores
 let teamSel=[0,1],pickStep=0,diffSel=1;
 let uiBtns=[];
@@ -992,7 +992,7 @@ function netLeave(){
     if(c.api!==nr){try{const pr=c.api.presence({r:null,code:null,tm:null,s:null,in:null});if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
   }
   NET.teams=[null,null];NET.defs=[0,0];
-  NET.chans=[];NET.via=null;NET.nr=null;NET.role=null;NET.peer=null;NET.prev=NET.cur=null;NET.menu=false;NET.rmx=0;
+  NET.chans=[];NET.via=null;NET.nr=null;NET.role=null;NET.peer=null;NET.prev=NET.cur=null;NET.menu=false;NET.opz=false;NET.both=false;NET.rmx=0;
   if(nr){try{const pr=nr.leave();if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
 }
 function netAbort(msg){netLeave();G=null;paused=false;mode=3;state='online';NET.ui='error';NET.msg=msg;clearInputs();}
@@ -1025,7 +1025,7 @@ function netDiag(){
 }
 function netSnap(){
   return {n:++NET.seq,mi:NET.matchId,tm:[teamSel[0]>7?0:teamSel[0],teamSel[1]>7?0:teamSel[1]],ct:NET.defs,T:NR2(G.time),g:G.seg,md:G.mods.map(m=>m.id),ph:G.phase,pt:NR2(G.phaseT),
-    tv:testMode?1:0,go:G.golden?1:0,bt:NR2(G.bannerT),wd:G.windDir,hy:NR1(hoops[0].y),hn:[NR2(hoops[0].net),NR2(hoops[1].net)],
+    pz:NET.menu?1:0,pb:NET.both?1:0,tv:testMode?1:0,go:G.golden?1:0,bt:NR2(G.bannerT),wd:G.windDir,hy:NR1(hoops[0].y),hn:[NR2(hoops[0].net),NR2(hoops[1].net)],
     ov:state==='resultado'?1:0,w:G.winner,
     p:players.map(q=>[NR1(q.x),NR1(q.y),Math.round(q.vx),Math.round(q.vy),q.face,(q.onGround?1:0)|(q.hasBall?2:0),
       NR2(q.stealT),NR2(q.stun),NR2(q.guardT),NR2(q.protT),NR2(q.celeb),NR2(q.sad),NR2(q.landT),NR2(q.shootA),NR1(q.holdT),q.score,q.charge,NR2(q.bootsT)]),
@@ -1038,7 +1038,7 @@ function netStartGuest(c){
   setTest(!!c.tv);
   NET.teams=[0,1].map(i=>{const cd=c.ct&&c.ct[i]?cleanCustom(c.ct[i]):null;return cd?teamFrom(cd,true):null;});
   teamSel=[c.tm[0]|0,c.tm[1]|0];mode=3;layoutControls();startMatch();
-  NET.matchId=c.mi;NET.menu=false;
+  NET.matchId=c.mi;NET.menu=false;NET.opz=false;NET.both=false;
 }
 function netTick(){
   if(mode!==3||!NET.role||!NET.chans||!NET.chans.length)return;
@@ -1053,7 +1053,7 @@ function netTick(){
         NET.teams=[teamSel[0]===8&&TEAMS[8]?TEAMS[8]:null,null];NET.defs=[teamSel[0]===8&&save.custom?save.custom:0,0];
         if(gt===8){const cd=cleanCustom(o.presence.ct);if(cd){NET.teams[1]=teamFrom(cd,true);NET.defs[1]=cd;gt=teamSel[0]===0?1:0;}else gt=-1;}
         if(!NET.teams[1]&&(gt===teamSel[0]||gt<0||gt>7))gt=(teamSel[0]+1)%8;
-        teamSel[1]=gt;NET.matchId++;NET.seen=null;NET.goneAt=0;layoutControls();startMatch();
+        teamSel[1]=gt;NET.matchId++;NET.seen=null;NET.goneAt=0;NET.menu=false;NET.opz=false;NET.both=false;layoutControls();startMatch();
       }
       return;
     }
@@ -1062,7 +1062,7 @@ function netTick(){
       NET.goneAt=0;
       const k=o.presence.in;
       if(k&&typeof k==='object'){
-        NET.rmx=clamp(+k.mx||0,-1,1);
+        NET.rmx=clamp(+k.mx||0,-1,1);NET.opz=!!k.pz;
         if(!NET.seen)NET.seen={j:k.j|0,s:k.s|0,r:k.r|0,b:k.b|0};
         else if(state==='partido'){
           const q=players[1];
@@ -1076,6 +1076,7 @@ function netTick(){
       NET.rmx=0;if(!NET.goneAt)NET.goneAt=now;
       if(now-NET.goneAt>6000){netAbort('El otro jugador salió de la sala.');return;}
     }
+    NET.both=state==='partido'&&NET.menu&&!!NET.opz;   // el partido se detiene solo si los dos pusieron pausa
     if(now-NET.sendAt>=45){NET.sendAt=now;netSend({s:netSnap()});}
     return;
   }
@@ -1096,6 +1097,7 @@ function netTick(){
     if(!c.ov&&(!G||state==='online'||c.mi!==NET.matchId||state==='resultado')){NET.prev=null;netStartGuest(c);}
   }
   if(!G)return;
+  NET.opz=!!c.pz;NET.both=!!c.pb;
   // enviar controles
   const me=players[0].in;                       // los controles locales escriben en players[0].in
   if(me.jump){NET.cnt.j++;me.jump=false;sfx.jump();}
@@ -1105,10 +1107,10 @@ function netTick(){
   let mx=controls[0].joy.pid!==null?controls[0].joy.dx:0;
   if(mx===0)mx=(keys[save.keys[0].r]?1:0)-(keys[save.keys[0].l]?1:0);
   mx=-mx;   // el invitado ve la cancha en espejo
-  const key=Math.round(mx*10)+'|'+NET.cnt.j+'|'+NET.cnt.s+'|'+NET.cnt.r+'|'+NET.cnt.b;
+  const key=Math.round(mx*10)+'|'+NET.cnt.j+'|'+NET.cnt.s+'|'+NET.cnt.r+'|'+NET.cnt.b+'|'+(NET.menu?1:0);
   if(key!==NET.lastIn||now-NET.inAt>400){
     NET.lastIn=key;NET.inAt=now;
-    netSend({in:{mx:Math.round(mx*10)/10,j:NET.cnt.j,s:NET.cnt.s,r:NET.cnt.r,b:NET.cnt.b}});
+    netSend({in:{mx:Math.round(mx*10)/10,j:NET.cnt.j,s:NET.cnt.s,r:NET.cnt.r,b:NET.cnt.b,pz:NET.menu?1:0}});
   }
 }
 // El invitado copia a su pantalla el estado recibido, suavizando entre los dos últimos envíos.
@@ -1182,7 +1184,7 @@ function layoutControls(){
 let curView=0;
 // En computadora (sin pantalla táctil) los 2 jugadores comparten una sola vista y juegan con el teclado
 const DESKTOP=!('ontouchstart' in window)&&!((navigator.maxTouchPoints||0)>0);
-function isSplit(){return state==='partido'&&mode===2&&!!G&&!DESKTOP;}
+function isSplit(){return state==='partido'&&mode===2&&!!G&&!DESKTOP&&!rotOn;}   // con el aviso de girar se muestra una sola vista
 function splitGeom(){
   const w=window.innerWidth||960,h=window.innerHeight||540,s=Math.min(w/CFG.W,(h/2)/CFG.H);
   return {w,h,s,ox:(w-CFG.W*s)/2};
@@ -1205,7 +1207,7 @@ function pointerDown(id,x,y,v){
     const b=uiBtns[i];
     if((b.v||0)===v&&x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){sfx.click();b.cb();return;}
   }
-  if(state!=='partido'||paused||!G||(mode===3&&NET.menu))return;
+  if(state!=='partido'||paused||!G||(mode===3&&NET.menu)||rotOn)return;
   const i=mode===2?v:0,cs=controls[i];
   let best=null,bd=1e9;
   for(const b of cs.btns){
@@ -1283,14 +1285,14 @@ window.addEventListener('keydown',e=>{
     if(mode===3)NET.menu=!NET.menu;else paused=!paused;
     clearInputs();last=0;return;
   }
-  if(state!=='partido'||paused||!G||(mode===3&&NET.menu))return;
+  if(state!=='partido'||paused||!G||(mode===3&&NET.menu)||rotOn)return;
   for(let i=0;i<(mode===2?2:1);i++){
     const m=save.keys[i],q=players[i].in;
     if(k===m.jump)q.jump=true;else if(k===m.shoot)q.shoot=true;else if(k===m.steal)q.steal=true;else if(k===m.boots)q.boots=true;
   }
 });
 window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false;});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInputs();if(state==='partido')paused=true;}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInputs();if(state==='partido'&&mode!==3)paused=true;}});
 
 /* ================= DIBUJO: BASE ================= */
 function rr(x,y,w,h,r){
@@ -1724,11 +1726,19 @@ function drawMatch(){
   }
   if(G.phase==='end'&&G.phaseT<1.5)txt('¡FIN DEL PARTIDO!',480,215,52,'#fff');
   drawControls();
+  if(mode===3&&state==='partido'&&!NET.menu){
+    // avisos en línea: el otro puso pausa / el anfitrión cambió de app
+    const stale=isGuest()&&NET.curAt&&performance.now()-NET.curAt>1500;
+    const msg=stale?'El anfitrión salió un momento. Esperando…':NET.opz?'⏸ El rival puso pausa. Pon pausa tú también para detener el partido':'';
+    if(msg){const w=msg.length*8.4+40;ctx.fillStyle='rgba(16,20,46,0.9)';rr(480-w/2,124,w,34,12);ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#ffd166';rr(480-w/2,124,w,34,12);ctx.stroke();txt(msg,480,142,15,'#ffd166',null,null);}
+  }
   if(paused||(mode===3&&NET.menu)){
     ctx.fillStyle='rgba(8,10,28,0.72)';ctx.fillRect(0,-300,CFG.W,CFG.H+600);
     uiBtns=uiBtns.filter(b=>(b.v||0)!==curView);
     if(keyEdit.open){drawKeyEdit();return;}
-    txt(mode===3?'EL PARTIDO SIGUE':'PAUSA',480,DESKTOP?112:150,mode===3?48:64,'#ffd166');
+    const sigue=mode===3&&!NET.both;
+    txt(sigue?'EL PARTIDO SIGUE':'PAUSA',480,DESKTOP?(mode===3?96:112):150,sigue?44:64,'#ffd166');
+    if(mode===3)txt(sigue?'Se detiene cuando el otro jugador también ponga pausa':'Los dos pusieron pausa',480,DESKTOP?134:196,15,'#fff',null,CFG.OUT,3);
     if(DESKTOP)txt(keyName(save.pauseKey)+' continuar · C pantalla completa',480,158,14,'#fff',null,CFG.OUT,3);
     const y0=DESKTOP?180:220;
     button(330,y0,300,70,'CONTINUAR',()=>{paused=false;NET.menu=false;last=0;},{col:'#06d6a0'});
@@ -1995,8 +2005,9 @@ function drawRotate(){
   ctx.fillStyle='#fff';ctx.strokeStyle=CFG.OUT;ctx.lineWidth=6;rr(-90,-55,180,110,18);ctx.fill();ctx.stroke();
   ctx.fillStyle='#3a86ff';rr(-76,-42,152,84,8);ctx.fill();ctx.restore();
   txt('GIRA TU PANTALLA',480,300,60,'#ffd166');
-  txt('Se juega en horizontal',480,350,26,'#fff',null,CFG.OUT,4);
-  button(330,400,300,76,'JUGAR ASÍ',()=>{rotateDismissed=true;},{col:'#5c6bc0',size:28});
+  const vert=mode===2&&!DESKTOP;
+  txt(vert?'En 2 jugadores se juega en vertical':'Se juega en horizontal',480,350,26,'#fff',null,CFG.OUT,4);
+  button(330,400,300,76,'JUGAR ASÍ',()=>{if(vert)rotDis2=true;else rotateDismissed=true;},{col:'#5c6bc0',size:28});
 }
 
 /* ================= BUCLE ================= */
@@ -2007,11 +2018,15 @@ function frame(ts){
   if(!last)last=ts;
   let dt=(ts-last)/1000;last=ts;
   if(!(dt>0))dt=0;if(dt>0.1)dt=0.1;
-  const showRotate=view.portrait&&!rotateDismissed&&state==='partido'&&(mode!==2||DESKTOP);
+  // 1 jugador y en línea se juegan en horizontal; 2 jugadores en tableta o teléfono, en vertical
+  const vert=mode===2&&!DESKTOP;
+  const showRotate=state==='partido'&&(vert?(!view.portrait&&!rotDis2):(view.portrait&&!rotateDismissed));
+  if(showRotate&&!rotOn)clearInputs();
+  rotOn=showRotate;
   netTick();
   if(state==='partido'&&G&&isGuest()){
     clock+=dt;acc=0;netApply(dt);stepFx(dt);
-  }else if(state==='partido'&&G&&!paused&&(!showRotate||mode===3)){
+  }else if(state==='partido'&&G&&!paused&&(!showRotate||mode===3)&&!(mode===3&&NET.both)){
     let scale=1;
     if(G.slow>0){G.slow-=dt;scale=0.3;}
     acc+=dt;
