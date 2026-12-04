@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796349105;
+<script>window.__BUILD=1796350786;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -1607,7 +1607,8 @@ function drawHud(){
   const low=!G.golden&&CFG.MATCH-G.time<=10&&G.time<CFG.MATCH;
   txt(G.golden?'ORO':fmtClock(),480,35,G.golden?26:30,G.golden?'#ffd166':(low&&Math.sin(clock*12)>0?'#ff6b6b':'#fff'));
   // modificación activa
-  const m=G.golden?{n:'PUNTO DE ORO',ic:'⭐'}:G.mods[G.seg];
+  let m=G.golden?{n:'PUNTO DE ORO',ic:'⭐'}:G.mods[G.seg];
+  if(!G.golden&&cup.on&&mode===1&&m.id==='normal')m={n:'COPA · '+DIFFS[G.diff].n,ic:'🏆'};   // en copa, en vez de "NORMAL" se ve la dificultad del rival
   const w=Math.max(150,m.n.length*10+52);
   ctx.fillStyle='rgba(16,20,46,0.85)';rr(480-w/2,70,w,26,13);ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle='#ffd166';rr(480-w/2,70,w,26,13);ctx.stroke();
   txt(m.ic+' '+m.n,480,84,13,'#ffd166',null,null);
