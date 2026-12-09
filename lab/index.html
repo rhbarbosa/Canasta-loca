@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796766115;
+<script>window.__BUILD=1796783365;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -459,7 +459,7 @@ function matchEnded(){                       // se llama una vez al terminar cad
 }
 const curSport=()=>(G&&(state==='partido'||state==='resultado'))?G.sport:SPORT;
 const isSoc=()=>!!G&&G.sport==='soccer';
-const SOC={GD:56,GH:128,GH_BIG:200,GH_SMALL:96,DRIB:0.7,ROLL:0.93,AIR:0.42,VMAX:600,KICK:430,KCD:0.32,KT:0.16,REACH:30,SLIDE_V:560,SLIDE_T:0.28,SLIDE_CD:1.1};
+const SOC={GD:56,GH:128,GH_BIG:200,GH_SMALL:96,DRIB:0.76,ROLL:0.93,AIR:0.42,VMAX:820,KICK:640,LOB_VY:700,KCD:0.32,KT:0.16,REACH:30,SLIDE_V:560,SLIDE_T:0.28,SLIDE_CD:1.1};
 const socGoalH=()=>M.id==='bigrim'?SOC.GH_BIG:M.id==='small'?SOC.GH_SMALL:SOC.GH;
 // nombres de las modificaciones cuando se juega soccer
 function modLabel(m){
@@ -476,7 +476,7 @@ let shake=0;
 function makePlayer(i,team,cpu){
   return {i,team:TEAMS[team]||TEAMS[0],x:0,y:CFG.FLOOR,vx:0,vy:0,w:CFG.P_W,h:CFG.P_H,onGround:true,
     face:i===0?1:-1,hasBall:false,in:{mx:0,jump:false,shoot:false,steal:false,boots:false},charge:0,bootsT:0,springT:0,
-    stealT:0,stealCd:0,stealHit:false,stun:0,noPick:0,holdT:0,landT:0,shootA:0,celeb:0,sad:0,kickT:0,kickCd:0,kicked:false,slideHit:false,
+    stealT:0,stealCd:0,stealHit:false,stun:0,noPick:0,holdT:0,landT:0,shootA:0,celeb:0,sad:0,kickT:0,kickCd:0,kicked:false,slideHit:false,ctrlCd:0,somb:false,passT:0,
     run:0,hoop:null,score:0,airJ:0,dunkT:0,guardT:0,guardCd:0,protT:0,protCd:0,
     cpu:cpu?{t:0,mx:0,shotT:0,shootDist:200,stuck:0}:null};
 }
@@ -508,7 +508,7 @@ function placePlayers(){
   const p0=players[0],p1=players[1];
   p0.x=CFG.START_X;p1.x=CFG.W-CFG.START_X;
   for(const p of players){p.y=CFG.FLOOR;p.vx=0;p.vy=0;p.onGround=true;p.stun=0;p.stealT=0;p.stealCd=0;p.noPick=0;
-    p.kickT=0;p.kickCd=0;p.holdT=0;p.hasBall=false;p.airJ=0;p.dunkT=0;p.guardT=0;p.guardCd=0;p.protT=0;p.protCd=0;p.celeb=0;p.sad=0;p.face=p.i===0?1:-1;p.springT=0;p.in.boots=false;p.in.jump=p.in.shoot=p.in.steal=false;
+    p.kickT=0;p.kickCd=0;p.ctrlCd=0;p.somb=false;p.passT=0;p.holdT=0;p.hasBall=false;p.airJ=0;p.dunkT=0;p.guardT=0;p.guardCd=0;p.protT=0;p.protCd=0;p.celeb=0;p.sad=0;p.face=p.i===0?1:-1;p.springT=0;p.in.boots=false;p.in.jump=p.in.shoot=p.in.steal=false;
     if(p.cpu){p.cpu.shotT=0;p.cpu.t=0.2;p.cpu.mx=0;}}
 }
 function tipOff(){
@@ -746,6 +746,7 @@ function stepPowers(dt){
   }
 }
 function separatePlayers(){
+  if(isSoc()&&(players[0].passT>0||players[1].passT>0))return;   // sombrerito: el que lo hizo pasa a través del rival
   const a=players[0],b=players[1];
   const ox=(a.w+b.w)/2-Math.abs(a.x-b.x);
   if(ox<=0)return;
@@ -841,7 +842,7 @@ function recenterBall(){ball.x=480;ball.y=200;ball.vx=0;ball.vy=0;ball.py=200;ba
 
 /* ================= SOCCER ================= */
 function socKickoff(){
-  placePlayers();
+  placePlayers();ball.ctrl=null;
   // después de un gol saca el que lo recibió: balón a sus pies cerca del centro y el que anotó regresa a su portería
   const k=G&&G.nextBall>=0&&G.phase==='scored'?players[G.nextBall]:null;
   if(k){const dir=k.i===0?1:-1,o=other(k);k.x=480-dir*70;o.x=o.i===0?130:CFG.W-130;
@@ -857,7 +858,7 @@ function socGoal(h){
   const gx=h.dir>0?SOC.GD:CFG.W-SOC.GD;
   floats.push({x:480,y:210,s:'¡GOOOL!',life:1.3,c:'#ffd166',size:56});
   for(let i=0;i<40;i++)parts.push({x:gx,y:CFG.FLOOR-70,vx:h.dir*rnd(40,420),vy:rnd(-420,-40),life:rnd(0.5,1.2),c:[sc.team.c1,sc.team.c2,'#ffffff','#ffd166'][i%4],s:rnd(3,7),g:700});
-  sfx.score();ball.shooter=null;
+  sfx.score();ball.shooter=null;ball.ctrl=null;
   if(G.golden){G.phase='end';G.phaseT=1.8;G.slow=0.3;G.winner=sc.i;setTimeout(()=>sfx.end(),300);}
   else{G.phase='scored';G.phaseT=1.9;G.nextBall=ot.i;}
 }
@@ -865,6 +866,30 @@ function cpuSoccer(p,dt){
   const c=p.cpu,o=other(p),d=DIFFS[G.diff],dir=p.i===0?1:-1,s=M.pScale;
   if(p.charge>=CFG.BOOT_NEED&&p.bootsT<=0&&G.phase==='play')p.in.boots=true;
   const bx=ball.x,by=ball.y,rel=(bx-p.x)*dir;      // rel>0: el balón está adelante (hacia la portería rival)
+  if(ball.ctrl===p&&G.phase==='play'){
+    // traigo el balón controlado: avanzar; sombrerito si el rival se planta enfrente; tirar cuando ya estoy cerca
+    const gdist=Math.abs((dir>0?CFG.W:0)-p.x),ahead=(o.x-p.x)*dir;
+    c.mx=dir;c.t-=dt;
+    if(c.t<=0){c.t=d.react;
+      const enfrente=ahead>0&&ahead<[75,95,110,120][G.diff]+Math.abs(p.vx)*0.12;
+      if(enfrente&&o.onGround&&p.onGround&&ahead>52&&Math.random()<[0.2,0.45,0.65,0.85][G.diff])p.in.jump=true;
+      else if(gdist<[240,290,340,390][G.diff]&&!(ahead>0&&ahead<70)&&p.kickCd<=0&&Math.random()<[0.5,0.75,0.9,1][G.diff])p.in.shoot=true;
+      else if(enfrente&&ahead<=52&&p.kickCd<=0&&Math.random()<0.4)p.in.shoot=true;
+    }
+    p.in.mx=c.mx;return;
+  }
+  if(ball.ctrl===o&&G.phase==='play'){
+    // el rival trae el balón: plantarme entre él y mi portería y barrer cuando esté a modo
+    c.t-=dt;
+    if(c.t<=0){c.t=d.react;
+      const dist=Math.abs(bx-p.x);
+      if(rel>0){c.mx=dist>64?sign(bx-p.x):0;
+        if(dist<150&&dist>46&&p.stealCd<=0&&p.onGround&&p.face===dir&&Math.random()<d.stealP*0.75)p.in.steal=true;
+      }else{c.mx=-dir;
+        if(p.onGround&&p.stealCd<=0&&p.face===-dir&&(o.x-p.x)*-dir>0&&Math.abs(o.x-p.x)<(p.w+o.w)/2+60&&Math.random()<d.stealP*0.6)p.in.steal=true;}
+    }
+    p.in.mx=c.mx;return;
+  }
   // patear en cuanto el balón queda a modo (se decide en cada reacción si "lo ve")
   const inReach=rel>-p.w*0.25&&rel<p.w/2+ball.r+SOC.REACH*s&&by>p.y-p.h*1.05;
   if(inReach&&p.kickCd<=0&&c.kickOk&&G.phase==='play'){if(p.face===dir){p.in.shoot=true;c.kickOk=false;}else c.mx=dir;}
@@ -933,9 +958,23 @@ function stepSoccer(dt){
   if(M.hoopsMove){G.hoopT+=dt;const y=CFG.FLOOR-(132+44*Math.sin(G.hoopT*1.6));for(const h of hoops)h.y=y;}
   for(const p of players){
     // el que lleva el balón pegado a los pies corre más lento: así el otro puede alcanzarlo
-    const rel=(ball.x-p.x)*sign(p.vx||p.face);
-    p.drib=p.onGround&&Math.abs(p.vx)>40&&rel>0&&rel<p.w/2+ball.r+26&&ball.y>p.y-p.h*0.6;
-    p.landed=false;stepPlayer(p,dt);}
+    p.drib=ball.ctrl===p;
+    const enPiso=p.onGround;
+    p.landed=false;stepPlayer(p,dt);
+    if(p.passT>0)p.passT-=dt;
+    if(p.ctrlCd>0)p.ctrlCd-=dt;
+    // SOMBRERITO: saltar con el balón controlado lo levanta por encima del rival
+    if(ball.ctrl===p&&enPiso&&!p.onGround&&G.phase==='play'){
+      ball.ctrl=null;p.somb=true;p.ctrlCd=0.35;
+      ball.vx=p.face*(Math.max(Math.abs(p.vx),190)+95);ball.vy=-SOC.LOB_VY;ball.shooter=null;ball.sq=0.1;sfx.shoot();
+    }
+    if(p.somb){
+      const o=other(p);
+      // solo si el balón pasa por encima de la cabeza del rival, el que hizo el sombrerito lo atraviesa
+      if(ball.y+ball.r<o.y-o.h&&Math.abs(ball.x-o.x)<o.w/2+ball.r+16){if(p.passT<=0)floats.push({x:o.x,y:o.y-o.h-46,s:'¡SOMBRERITO!',life:0.9,c:'#ffd166',size:24});p.passT=0.5;}
+      if(p.onGround)p.somb=false;
+    }
+  }
   separatePlayers();
   // botas
   for(const p of players){
@@ -949,14 +988,15 @@ function stepSoccer(dt){
       if(p.kickCd>0)p.kickCd-=dt;
       if(p.stun<=0){
         if(p.in.shoot&&p.kickCd<=0&&p.stealT<=0){p.kickT=SOC.KT;p.kickCd=SOC.KCD;p.kicked=false;p.shootA=0.22;}
-        if(p.in.steal&&p.stealCd<=0&&p.stealT<=0&&p.onGround){p.stealT=SOC.SLIDE_T;p.stealCd=SOC.SLIDE_CD;p.stealHit=true;p.slideHit=false;p.slideTrip=false;sfx.miss();}
+        if(p.in.steal&&p.stealCd<=0&&p.stealT<=0&&p.onGround){if(ball.ctrl===p){ball.ctrl=null;p.ctrlCd=0.4;}p.stealT=SOC.SLIDE_T;p.stealCd=SOC.SLIDE_CD;p.stealHit=true;p.slideHit=false;p.slideTrip=false;sfx.miss();}
       }
       // patada: el balón tiene que estar al frente y a la altura de las piernas (o del pecho para volea)
       if(p.kickT>0){
         p.kickT-=dt;
         const rel=(ball.x-p.x)*p.face;
-        if(!p.kicked&&rel>-p.w*0.3&&rel<p.w/2+ball.r+SOC.REACH*sc&&ball.y>p.y-p.h*1.08&&ball.y<p.y+ball.r){
+        if(!p.kicked&&(ball.ctrl===p||(rel>-p.w*0.3&&rel<p.w/2+ball.r+SOC.REACH*sc&&ball.y>p.y-p.h*1.08&&ball.y<p.y+ball.r))){
           p.kicked=true;kicks++;
+          if(ball.ctrl){ball.ctrl.ctrlCd=0.3;ball.ctrl=null;}
           const K=SOC.KICK*(p.bootsT>0?1.25:1)*(0.9+0.1*M.speedMul),alto=ball.y<p.y-p.h*0.62;
           if(alto){ball.vx=p.face*K*0.85+p.vx*0.3;ball.vy=-230;}                 // de cabeza o pecho: sale más bombeado
           else if(!p.onGround){ball.vx=p.face*K*1.15+p.vx*0.3;ball.vy=-90+p.vy*0.25;}   // volea en el aire: raso y fuerte
@@ -969,7 +1009,7 @@ function stepSoccer(dt){
       if(p.stealT>0){
         p.stealT-=dt;p.vx=p.face*SOC.SLIDE_V*M.speedMul*(p.bootsT>0?1.15:1);
         const rel=(ball.x-p.x)*p.face;
-        if(!p.slideHit&&rel>-10&&rel<p.w/2+ball.r+22*sc&&ball.y>p.y-46*sc){p.slideHit=true;ball.vx=p.face*540;ball.vy=-150;ball.shooter=p;ball.shotT=0;sfx.steal();}
+        if(!p.slideHit&&rel>-10&&rel<p.w/2+ball.r+22*sc&&ball.y>p.y-46*sc){p.slideHit=true;if(ball.ctrl){ball.ctrl.ctrlCd=0.45;ball.ctrl=null;}ball.vx=p.face*600;ball.vy=-150;ball.shooter=p;ball.shotT=0;sfx.steal();}
         if(!p.slideTrip&&o.onGround&&o.stun<=0&&o.stealT<=0&&Math.abs(o.x-p.x)<(p.w+o.w)/2+6&&sign(o.x-p.x)===p.face){p.slideTrip=true;o.stun=0.5;
           floats.push({x:o.x,y:o.y-o.h-20,s:'¡BARRIDA!',life:0.7,c:'#7dffb0',size:22});}
       }
@@ -977,11 +1017,31 @@ function stepSoccer(dt){
     if(kicks>1){ball.vx=(ball.x<480?1:-1)*rnd(100,240);ball.vy=-460;ball.shooter=null;}   // los dos patearon a la vez: el balón sale hacia arriba
   }
   for(const p of players){p.in.jump=p.in.shoot=p.in.steal=p.in.boots=false;}
-  stepBall(dt);
-  if(ballHitsPlayer(players[0])&&ballHitsPlayer(players[1])){
-    // balón dividido (apretado entre los dos): sale hacia arriba, no atraviesa a nadie
-    ball.x=clamp((players[0].x+players[1].x)/2,ball.r,CFG.W-ball.r);ball.vy=Math.min(ball.vy,-430);ball.vx=(ball.x<480?1:-1)*rnd(120,260);ball.shooter=null;   // y hacia media cancha (despeje)
-  }else{const f=Math.random()<0.5?0:1;socBallVsPlayer(players[f]);socBallVsPlayer(players[1-f]);}   // orden al azar: nadie tiene ventaja en los choques
+  // ---- CONTROL DEL BALÓN: si el balón está a ras de piso frente a tus pies, se queda contigo mientras caminas
+  if(G.phase!=='play')ball.ctrl=null;
+  if(ball.ctrl){
+    const c=ball.ctrl,o=other(c);
+    if(c.stun>0||!c.onGround||c.stealT>0){ball.ctrl=null;c.ctrlCd=0.3;ball.vx=c.vx;ball.vy=0;}
+    else{
+      const tx=clamp(c.x+c.face*(c.w/2+ball.r+3),ball.r,CFG.W-ball.r);
+      ball.x+=(tx-ball.x)*Math.min(1,dt*16);ball.y=CFG.FLOOR-ball.r;ball.py=ball.y;ball.vx=c.vx;ball.vy=0;ball.rot+=c.vx*dt*0.04;ball.shooter=null;ball.still=0;
+      // el rival mete el cuerpo: el balón se suelta (el que defiende lo recoge un poco antes)
+      if(o.stun<=0&&ballHitsPlayer(o)){ball.ctrl=null;c.ctrlCd=0.4;o.ctrlCd=0.12;ball.vx=sign(ball.x-o.x||-o.face)*150;ball.vy=-230;sfx.bounce();}
+    }
+  }
+  if(!ball.ctrl){
+    stepBall(dt);
+    if(ballHitsPlayer(players[0])&&ballHitsPlayer(players[1])){
+      // balón dividido (apretado entre los dos): sale hacia arriba, no atraviesa a nadie
+      ball.x=clamp((players[0].x+players[1].x)/2,ball.r,CFG.W-ball.r);ball.vy=Math.min(ball.vy,-430);ball.vx=(ball.x<480?1:-1)*rnd(120,260);ball.shooter=null;   // y hacia media cancha (despeje)
+    }else{const f=Math.random()<0.5?0:1;socBallVsPlayer(players[f]);socBallVsPlayer(players[1-f]);}   // orden al azar: nadie tiene ventaja en los choques
+    // tomar el control: balón bajo, lento y justo enfrente de un solo jugador
+    if(G.phase==='play'){
+      const can=p=>p.onGround&&p.stun<=0&&p.stealT<=0&&p.ctrlCd<=0&&p.kickT<=0&&ball.y>CFG.FLOOR-ball.r-26&&Math.abs(ball.vy)<260&&Math.abs(ball.vx-p.vx)<380&&Math.abs(ball.x-(p.x+p.face*(p.w/2+ball.r)))<20*M.pScale+6;
+      const a0=can(players[0]),a1=can(players[1]);
+      if(a0!==a1)ball.ctrl=a0?players[0]:players[1];
+    }
+  }
   // gol: el balón cruza la línea por debajo del travesaño
   if(G.phase==='play'){
     for(const h of hoops){
