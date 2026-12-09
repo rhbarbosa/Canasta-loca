@@ -99,7 +99,7 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796423143;
+<script>window.__BUILD=1796784390;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -109,12 +109,13 @@ canvas{display:block;position:fixed;left:0;top:0;width:100%;height:100%;touch-ac
   const OPT=window.__P2P_SERVER||{};
   const BROKERS=window.__P2P_MQTT||[{host:'broker.emqx.io',port:8084,path:'/mqtt',ssl:true},{host:'broker.hivemq.com',port:8884,path:'/mqtt',ssl:true}];
   const NO_RTC=!!window.__P2P_NO_RTC;
-  const PRE='canastaloca-v1-';
+  
   function mkPeer(id){return id?new Peer(id,OPT):new Peer(OPT);}
   function joinRoom(name){
     return new Promise((resolve,reject)=>{
+      const NS=window.__P2P_NS||'v1',PRE='canastaloca-'+NS+'-';   // el laboratorio usa salas aparte
       const myId='p'+Math.random().toString(36).slice(2,10);
-      const topicBase='canastaloca/v1/'+name+'/';
+      const topicBase='canastaloca/'+NS+'/'+name+'/';
       let peer=null,owner=false,left=false,mine={},dirty=true,lastSend=0,lastMq=0,open=false,settled=false,retry=null,lastErr='',dials=0,rx=0,rxMq=0,seq=0;
       let mq=null,mqOpen=false,mqIdx=0,mqErr='',mqTimer=null;
       const conns=new Set(),others={},subs=new Set();
@@ -405,7 +406,7 @@ function resetMods(){
 resetMods();
 // Dos ediciones en el mismo juego: ORIGINAL y VERSIÓN DE PRUEBA (resortes y botas).
 let testMode=false;
-function setTest(v){testMode=!!v;CFG.FEAT_SPRINGS=testMode;CFG.FEAT_BOOTS=testMode;}
+function setTest(v){testMode=false;CFG.FEAT_SPRINGS=false;CFG.FEAT_BOOTS=false;}   // el modo prueba viejo (resortes y botas para todos) se eliminó
 // ---- Progreso guardado en este dispositivo: copas ganadas y equipo creado por el jugador
 const ED={COL:['#e63946','#f3722c','#f4b400','#2a9d4b','#19b5c8','#1d6fe0','#7b3fe4','#ff4d9d','#3a3f52','#8d99ae','#ffffff','#111111'],
   SKIN:['#f6d2b0','#f2c097','#d9a273','#b57a50','#8d5a3b'],HAIR:['#111111','#3b2314','#b5651d','#e0c068','#d9d9d9','#e63946'],
@@ -1763,26 +1764,19 @@ function drawInicio(){
   txt('CANASTA',0,-38,92,'#ffb703',null,CFG.OUT,16);txt('LOCA',0,52,104,'#ff5a1f',null,CFG.OUT,16);
   ctx.restore();
   txt('1 CONTRA 1 · 6 MODIFICACIONES POR PARTIDO',480,268,18,'#fff',null,CFG.OUT,4);
-  if(testMode){ctx.fillStyle='#e63946';rr(350,286,260,30,15);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(350,286,260,30,15);ctx.stroke();
-    txt('VERSIÓN DE PRUEBA'+(save.cheat?' 🔓':''),480,302,17,'#fff',null,null);
-    // tocar la etiqueta desbloquea crear equipo y botas sin tener que ganar la Copa
-    uiBtns.push({x:350,y:280,w:260,h:42,v:curView,cb:()=>{
-      // la etiqueta enciende y apaga el desbloqueo sin jugar (lo ganado con copas no se pierde)
-      save.cheat=!save.cheat;saveStore();syncCustom();
-      for(let i=0;i<2;i++)if(teamSel[i]>7&&!TEAMS[teamSel[i]])teamSel[i]=i;
-      menuToast=save.cheat?{msg:'¡Desbloqueado! Ya puedes crear tu equipo y ponerle botas',t:3.5}:{msg:'Bloqueado otra vez: el equipo y las botas se ganan con la Copa',t:3.5};
-    }});}
   if(menuToast.t>0){menuToast.t-=1/60;ctx.fillStyle='rgba(16,20,46,0.92)';rr(190,494,580,34,17);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#ffd166';rr(190,494,580,34,17);ctx.stroke();txt(menuToast.msg,480,512,15,'#ffd166',null,null);}
-  // esquina superior izquierda: cambiar de edición sin salir del juego
-  if(testMode){
-    button(16,14,250,62,'',()=>{setTest(false);},{col:'#3a86ff'});
-    txt('‹ JUEGO ORIGINAL',141,36,18,'#fff',null,CFG.OUT,4);
-    txt('Volver al juego sin las novedades',141,58,11,'#fff',null,CFG.OUT,3);
-  }else{
-    button(16,14,250,62,'',()=>{setTest(true);},{col:'#e63946'});
-    txt('VERSIÓN DE PRUEBA',141,34,18,'#fff',null,CFG.OUT,4);
-    txt('Novedades que probablemente',141,52,10.5,'#fff',null,CFG.OUT,3);
-    txt('se agreguen al juego original',141,64,10.5,'#fff',null,CFG.OUT,3);
+  // esquina superior derecha: ir a la versión de prueba (una copia aparte donde se prueban los cambios nuevos)
+  if(window.__BUILD){
+    button(694,14,250,62,'',()=>{try{location.href='lab/';}catch(e){}},{col:'#e63946'});
+    txt('VERSIÓN DE PRUEBA',819,34,18,'#fff',null,CFG.OUT,4);
+    txt('Novedades que probablemente',819,52,10.5,'#fff',null,CFG.OUT,3);
+    txt('se agreguen al juego original',819,64,10.5,'#fff',null,CFG.OUT,3);
+  }
+  // si el desbloqueo sin jugar quedó encendido, aquí se puede apagar (encenderlo se hace en la versión de prueba)
+  if(save.cheat){
+    button(16,14,210,40,'🔓 DESBLOQUEO ACTIVO',()=>{save.cheat=false;saveStore();syncCustom();for(let i=0;i<2;i++)if(teamSel[i]>7&&!TEAMS[teamSel[i]])teamSel[i]=i;
+      menuToast={msg:'Desbloqueo apagado: el equipo y las botas se ganan con la Copa',t:3.5};},{col:'#3a3f52',size:13});
+    txt('Toca para apagarlo',121,66,10.5,'#fff',null,CFG.OUT,3);
   }
   drawChar(170,455,1.5,1,TEAMS[0],{run:clock*7,moving:true,ball:true,t:clock});
   drawChar(790,455,1.5,-1,TEAMS[1],{run:0,celeb:1,t:clock});

@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796784041;
+<script>window.__BUILD=1796784390;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -198,7 +198,7 @@
 })();
 </script>
 <script>window.__LAB=true;window.__P2P_NS='lab';</script>
-<meta name="apple-mobile-web-app-title" content="Canasta Lab">
+<meta name="apple-mobile-web-app-title" content="Canasta Prueba">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <title>Canasta Loca 1 vs 1</title>
@@ -409,7 +409,7 @@ function resetMods(){
 resetMods();
 // Dos ediciones en el mismo juego: ORIGINAL y VERSIÓN DE PRUEBA (resortes y botas).
 let testMode=false;
-function setTest(v){testMode=!!v;CFG.FEAT_SPRINGS=testMode;CFG.FEAT_BOOTS=testMode;}
+function setTest(v){testMode=false;CFG.FEAT_SPRINGS=false;CFG.FEAT_BOOTS=false;}   // el modo prueba viejo (resortes y botas para todos) se eliminó
 // ---- Progreso guardado en este dispositivo: copas ganadas y equipo creado por el jugador
 const ED={COL:['#e63946','#f3722c','#f4b400','#2a9d4b','#19b5c8','#1d6fe0','#7b3fe4','#ff4d9d','#3a3f52','#8d99ae','#ffffff','#111111'],
   SKIN:['#f6d2b0','#f2c097','#d9a273','#b57a50','#8d5a3b'],HAIR:['#111111','#3b2314','#b5651d','#e0c068','#d9d9d9','#e63946'],
@@ -1958,8 +1958,8 @@ function drawHud(){
     for(let i=0;i<CFG.SEGS;i++){ctx.fillStyle=i<G.seg?'#ffd166':i===G.seg?'#fff':'rgba(255,255,255,0.3)';ctx.beginPath();ctx.arc(480-35+i*14,105,i===G.seg?4.5:3.2,0,7);ctx.fill();}
   }
   if(M.wind){const d=G.windDir;txt(d>0?'➜➜➜':'⬅⬅⬅',480,128,22,'#dff6ff');}
-  if(testMode)txt('PRUEBA',480,118,11,'#ff9db0',null,CFG.OUT,3);
-  if(cup.on&&mode===1)txt('🏆 COPA · PARTIDO '+(cup.round+1)+' DE '+cup.diffs.length,480,testMode?132:119,12,'#ffd166',null,CFG.OUT,3);
+  txt('PRUEBA',480,118,11,'#ff9db0',null,CFG.OUT,3);
+  if(cup.on&&mode===1)txt('🏆 COPA · PARTIDO '+(cup.round+1)+' DE '+cup.diffs.length,480,132,12,'#ffd166',null,CFG.OUT,3);
   for(let i=0;i<2;i++)if(bootsOn(players[i]))for(let k=0;k<CFG.BOOT_NEED;k++){const q=players[i],x=(i===0)!==mir?300+k*13:660-k*13;
     ctx.fillStyle=q.bootsT>0||k<q.charge?'#ffd166':'rgba(255,255,255,0.3)';ctx.strokeStyle=CFG.OUT;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,70,4.5,0,7);ctx.fill();ctx.stroke();}
   // botones de pausa y sonido
@@ -2137,7 +2137,7 @@ function drawInicio(){
   const pr=Math.min(save.cups,5)/5;
   ctx.fillStyle='#10142e';rr(182,40,130,11,5);ctx.fill();if(pr>0){ctx.fillStyle='#ff8c1a';rr(182,40,Math.max(11,130*pr),11,5);ctx.fill();}
   txt(save.cups>=5?'Botas desbloqueadas':save.cups>=1?'Faltan '+(5-save.cups)+' para las botas':'Gana 1 copa: crea tu equipo',247,46,7.5,'#fff',null,null);
-  if(testMode){   // edición de prueba: candado que enciende y apaga el desbloqueo sin jugar
+  {   // candado que enciende y apaga el desbloqueo sin jugar
     button(330,8,54,50,'',()=>{
       save.cheat=!save.cheat;saveStore();syncCustom();
       for(let i=0;i<2;i++)if(teamSel[i]>7&&!TEAMS[teamSel[i]])teamSel[i]=i;
@@ -2146,20 +2146,21 @@ function drawInicio(){
     txt(save.cheat?'🔓':'🔒',357,28,20,'#fff',null,null);txt('LIBRE',357,48,8.5,'#fff',null,CFG.OUT,3);
   }
   // ---- arriba a la derecha: etiqueta del laboratorio y pantalla completa
-  ctx.fillStyle='#7b3fe4';rr(650,8,200,32,14);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(650,8,200,32,14);ctx.stroke();
-  txt('🧪 LABORATORIO',750,25,14,'#fff',null,CFG.OUT,3);
+  if(window.__BUILD){
+    button(640,8,212,50,'',()=>{try{location.href='../';}catch(e){}},{col:'#3a86ff'});
+    txt('‹ JUEGO ORIGINAL',746,26,16,'#fff',null,CFG.OUT,4);
+    txt('Estás en la versión de prueba',746,45,9.5,'#fff',null,CFG.OUT,3);
+  }else{ctx.fillStyle='#e63946';rr(650,8,200,32,14);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(650,8,200,32,14);ctx.stroke();txt('VERSIÓN DE PRUEBA',750,25,14,'#fff',null,CFG.OUT,3);}
   if(fsSupported()){button(862,8,84,36,'',()=>{wantFS=true;},{col:'#3b4a8f'});txt(fsActive()?'⤡':'⛶',904,27,20,'#fff',null,null);}
   // ---- columna izquierda
   sideBtn(14,128,86,46,'👕','EQUIPOS',elegir);
   const ok=canCreate();
   sideBtn(14,190,86,46,ok?'✏️':'🔒','MI EQUIPO',()=>{if(canCreate()){edBack='inicio';openEditor();}else menuToast={msg:'Gana la Copa para crear tu equipo',t:3};},ok?'#3b4a8f':'#3a3f52');
-  sideBtn(14,252,86,46,'🧪',testMode?'ORIGINAL':'PRUEBA',()=>{setTest(!testMode);menuToast={msg:testMode?'Versión de prueba: resortes y botas para todos':'Juego original',t:2.5};},testMode?'#3a86ff':'#e63946');
   // actualizar (solo cuando hay versión nueva)
   checkUpdate();
   if(updReady())button(14,470,170,54,DESKTOP?'⟳ ACTUALIZAR (U)':'⟳ ACTUALIZAR',()=>{try{location.replace(location.pathname+'?v='+UPD.remote);}catch(e){}},{col:'#ff8c1a',size:15});
   // ---- columna derecha
   sideBtn(860,112,86,44,muted?'🔇':'🎵','MÚSICA',()=>{muted=!muted;});
-  if(window.__BUILD)sideBtn(860,168,86,44,'🏠','ORIGINAL',()=>{try{location.href='../';}catch(e){}},'#7b3fe4');
   // ---- tu jugador al centro
   const cx=480,fy=392;
   ctx.fillStyle='rgba(255,255,255,0.10)';ctx.beginPath();ctx.ellipse(cx,fy+4,130,28,0,0,7);ctx.fill();
