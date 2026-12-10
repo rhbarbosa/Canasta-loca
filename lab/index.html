@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796866109;
+<script>window.__BUILD=1796944186;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -459,7 +459,7 @@ function matchEnded(){                       // se llama una vez al terminar cad
 }
 const curSport=()=>(G&&(state==='partido'||state==='resultado'))?G.sport:SPORT;
 const isSoc=()=>!!G&&G.sport==='soccer';
-const SOC={GD:56,GH:128,GH_BIG:200,GH_SMALL:96,DRIB:0.76,ROLL:0.93,AIR:0.34,VMAX:1050,KICK:840,LOB_VY:700,KEEP_T:0.5,COVER_T:0.7,COVER_CD:1.4,KCD:0.32,KT:0.16,REACH:30,SLIDE_V:560,SLIDE_T:0.28,SLIDE_CD:1.1};
+const SOC={GD:56,GH:128,GH_BIG:200,GH_SMALL:96,DRIB:0.76,ROLL:0.93,AIR:0.34,VMAX:1050,KICK:840,LOB_VY:700,KEEP_T:0.5,COVER_T:0.7,COVER_CD:1.4,KCD:0.32,KT:0.16,REACH:30,SLIDE_V:560,SLIDE_T:0.30,SLIDE_CD:1.1,DOWN_T:0.55};
 const socGoalH=()=>M.id==='bigrim'?SOC.GH_BIG:M.id==='small'?SOC.GH_SMALL:SOC.GH;
 // nombres de las modificaciones cuando se juega soccer
 function modLabel(m){
@@ -476,7 +476,7 @@ let shake=0;
 function makePlayer(i,team,cpu){
   return {i,team:TEAMS[team]||TEAMS[0],x:0,y:CFG.FLOOR,vx:0,vy:0,w:CFG.P_W,h:CFG.P_H,onGround:true,
     face:i===0?1:-1,hasBall:false,in:{mx:0,jump:false,shoot:false,steal:false,boots:false},charge:0,bootsT:0,springT:0,
-    stealT:0,stealCd:0,stealHit:false,stun:0,noPick:0,holdT:0,landT:0,shootA:0,celeb:0,sad:0,kickT:0,kickCd:0,kicked:false,slideHit:false,ctrlCd:0,sombT:0,passT:0,keepHit:false,
+    stealT:0,stealCd:0,stealHit:false,stun:0,noPick:0,holdT:0,landT:0,shootA:0,celeb:0,sad:0,kickT:0,kickCd:0,kicked:false,slideHit:false,ctrlCd:0,sombT:0,passT:0,keepHit:false,downT:0,slideWin:false,
     run:0,hoop:null,score:0,airJ:0,dunkT:0,guardT:0,guardCd:0,protT:0,protCd:0,
     cpu:cpu?{t:0,mx:0,shotT:0,shootDist:200,stuck:0}:null};
 }
@@ -508,7 +508,7 @@ function placePlayers(){
   const p0=players[0],p1=players[1];
   p0.x=CFG.START_X;p1.x=CFG.W-CFG.START_X;
   for(const p of players){p.y=CFG.FLOOR;p.vx=0;p.vy=0;p.onGround=true;p.stun=0;p.stealT=0;p.stealCd=0;p.noPick=0;
-    p.kickT=0;p.kickCd=0;p.ctrlCd=0;p.sombT=0;p.passT=0;p.holdT=0;p.hasBall=false;p.airJ=0;p.dunkT=0;p.guardT=0;p.guardCd=0;p.protT=0;p.protCd=0;p.celeb=0;p.sad=0;p.face=p.i===0?1:-1;p.springT=0;p.in.boots=false;p.in.jump=p.in.shoot=p.in.steal=false;
+    p.kickT=0;p.kickCd=0;p.ctrlCd=0;p.sombT=0;p.passT=0;p.downT=0;p.holdT=0;p.hasBall=false;p.airJ=0;p.dunkT=0;p.guardT=0;p.guardCd=0;p.protT=0;p.protCd=0;p.celeb=0;p.sad=0;p.face=p.i===0?1:-1;p.springT=0;p.in.boots=false;p.in.jump=p.in.shoot=p.in.steal=false;
     if(p.cpu){p.cpu.shotT=0;p.cpu.t=0.2;p.cpu.mx=0;}}
 }
 function tipOff(){
@@ -887,7 +887,7 @@ function cpuSoccer(p,dt){
     if(c.t<=0){c.t=d.react;
       const dist=Math.abs(bx-p.x);
       if(rel>0){c.mx=dist>64?sign(bx-p.x):0;
-        if(dist<150&&dist>46&&p.stealCd<=0&&p.onGround&&p.face===dir&&Math.random()<d.stealP*0.75)p.in.steal=true;
+        if(dist<120&&dist>46&&p.stealCd<=0&&p.onGround&&p.face===dir&&o.protT<=0&&Math.random()<d.stealP*0.75)p.in.steal=true;
       }else{c.mx=-dir;
         if(p.onGround&&p.stealCd<=0&&p.face===-dir&&(o.x-p.x)*-dir>0&&Math.abs(o.x-p.x)<(p.w+o.w)/2+60&&Math.random()<d.stealP*0.6)p.in.steal=true;}
     }
@@ -941,14 +941,14 @@ function socBallVsPlayer(p){
       return;
     }
   }
-  const b=ball,cx=clamp(b.x,p.x-p.w/2,p.x+p.w/2),cy=clamp(b.y,p.y-p.h,p.y);
+  const b=ball,ph=(p.stealT>0||p.downT>0)?p.h*0.42:p.h,cx=clamp(b.x,p.x-p.w/2,p.x+p.w/2),cy=clamp(b.y,p.y-ph,p.y);
   let dx=b.x-cx,dy=b.y-cy,d=Math.hypot(dx,dy);
   if(d>=b.r)return;
   let nx,ny;
   if(d<0.001){
     // el centro del balón quedó dentro del jugador: sale por la cara más cercana (izquierda, derecha o arriba)
-    const dl=b.x-(p.x-p.w/2),dr=(p.x+p.w/2)-b.x,dtp=b.y-(p.y-p.h);
-    if(dtp<=dl&&dtp<=dr){nx=0;ny=-1;b.y=p.y-p.h-b.r;}
+    const dl=b.x-(p.x-p.w/2),dr=(p.x+p.w/2)-b.x,dtp=b.y-(p.y-ph);
+    if(dtp<=dl&&dtp<=dr){nx=0;ny=-1;b.y=p.y-ph-b.r;}
     else if(dl<dr){nx=-1;ny=0;b.x=p.x-p.w/2-b.r;}
     else{nx=1;ny=0;b.x=p.x+p.w/2+b.r;}
   }else{nx=dx/d;ny=dy/d;b.x=cx+nx*b.r;b.y=cy+ny*b.r;}
@@ -976,6 +976,7 @@ function stepSoccer(dt){
       p.in.mx=(mode===2&&p.i===1&&!DESKTOP)?-mx:mx;
     }
   }
+  for(const p of players)if(p.downT>0){p.downT-=dt;p.in.mx=0;p.in.jump=p.in.shoot=p.in.steal=false;}   // tirado tras fallar la barrida: tarda en levantarse
   if(M.hoopsMove){G.hoopT+=dt;const y=CFG.FLOOR-(132+44*Math.sin(G.hoopT*1.6));for(const h of hoops)h.y=y;}
   for(const p of players){
     // el que lleva el balón pegado a los pies corre más lento: así el otro puede alcanzarlo
@@ -1012,7 +1013,7 @@ function stepSoccer(dt){
       if(p.stun<=0){
         if(p.in.shoot&&p.kickCd<=0&&p.stealT<=0){p.kickT=SOC.KT;p.kickCd=SOC.KCD;p.kicked=false;p.shootA=0.22;}
         if(p.in.steal&&ball.ctrl===p){if(p.protCd<=0){p.protT=SOC.COVER_T;p.protCd=SOC.COVER_CD;floats.push({x:p.x,y:p.y-p.h-26,s:'¡CUBRE!',life:0.5,c:'#9cc2ff',size:18});}}   // con el balón: cubrirlo (no te lo pueden quitar)
-        else if(p.in.steal&&p.stealCd<=0&&p.stealT<=0&&p.onGround){p.stealT=SOC.SLIDE_T;p.stealCd=SOC.SLIDE_CD;p.stealHit=true;p.slideHit=false;p.slideTrip=false;sfx.miss();}
+        else if(p.in.steal&&p.stealCd<=0&&p.stealT<=0&&p.onGround){p.stealT=SOC.SLIDE_T;p.stealCd=SOC.SLIDE_CD;p.stealHit=true;p.slideHit=false;p.slideTrip=false;p.slideWin=false;sfx.miss();}
       }
       // patada: el balón tiene que estar al frente y a la altura de las piernas (o del pecho para volea)
       if(p.kickT>0){
@@ -1032,11 +1033,14 @@ function stepSoccer(dt){
       // barrida: se desliza al frente; si toca el balón lo manda raso y fuerte, y si toca al rival en el piso lo hace tropezar
       if(p.stealT>0){
         p.stealT-=dt;p.vx=p.face*SOC.SLIDE_V*M.speedMul*(p.bootsT>0?1.15:1);
+        if(Math.random()<0.6)parts.push({x:p.x-p.face*rnd(4,22),y:CFG.FLOOR-2,vx:-p.face*rnd(20,110),vy:rnd(-70,-10),life:0.3,c:'#d8f5c8',s:rnd(2,4),g:240});   // pasto que levanta
+        // al terminar: si quitó el balón (o tumbó al rival) se levanta al instante; si falló, se queda tirado un momento
+        if(p.stealT<=0){if(p.slideWin)p.downT=0;else{p.downT=SOC.DOWN_T;floats.push({x:p.x,y:p.y-56,s:'¡falló!',life:0.5,c:'#ffb3b3',size:16});}}
         const rel=(ball.x-p.x)*p.face;
         if(!p.slideHit&&rel>-10&&rel<p.w/2+ball.r+22*sc&&ball.y>p.y-46*sc){p.slideHit=true;
           if(ball.ctrl===o&&o.protT>0){floats.push({x:o.x,y:o.y-o.h-26,s:'¡CUBIERTO!',life:0.6,c:'#9cc2ff',size:18});}
-          else{if(ball.ctrl){ball.ctrl.ctrlCd=0.45;ball.ctrl=null;}ball.vx=p.face*600;ball.vy=-150;ball.shooter=p;ball.shotT=0;sfx.steal();}}
-        if(!p.slideTrip&&o.onGround&&o.stun<=0&&o.stealT<=0&&o.protT<=0&&Math.abs(o.x-p.x)<(p.w+o.w)/2+6&&sign(o.x-p.x)===p.face){p.slideTrip=true;o.stun=0.5;
+          else{if(ball.ctrl){ball.ctrl.ctrlCd=0.45;ball.ctrl=null;}ball.vx=p.face*600;ball.vy=-150;ball.shooter=p;ball.shotT=0;p.slideWin=true;sfx.steal();}}
+        if(!p.slideTrip&&o.onGround&&o.stun<=0&&o.stealT<=0&&o.protT<=0&&Math.abs(o.x-p.x)<(p.w+o.w)/2+6&&sign(o.x-p.x)===p.face){p.slideTrip=true;p.slideWin=true;o.stun=0.5;
           floats.push({x:o.x,y:o.y-o.h-20,s:'¡BARRIDA!',life:0.7,c:'#7dffb0',size:22});}
       }
     }
@@ -1063,7 +1067,7 @@ function stepSoccer(dt){
     }else{const f=Math.random()<0.5?0:1;socBallVsPlayer(players[f]);socBallVsPlayer(players[1-f]);}   // orden al azar: nadie tiene ventaja en los choques
     // tomar el control: balón bajo, lento y justo enfrente de un solo jugador
     if(G.phase==='play'){
-      const can=p=>p.onGround&&p.stun<=0&&p.stealT<=0&&p.ctrlCd<=0&&p.kickT<=0&&ball.y>CFG.FLOOR-ball.r-26&&Math.abs(ball.vy)<260&&Math.abs(ball.vx-p.vx)<380&&Math.abs(ball.x-(p.x+p.face*(p.w/2+ball.r)))<20*M.pScale+6;
+      const can=p=>p.onGround&&p.stun<=0&&p.stealT<=0&&p.downT<=0&&p.ctrlCd<=0&&p.kickT<=0&&ball.y>CFG.FLOOR-ball.r-26&&Math.abs(ball.vy)<260&&Math.abs(ball.vx-p.vx)<380&&Math.abs(ball.x-(p.x+p.face*(p.w/2+ball.r)))<20*M.pScale+6;
       const a0=can(players[0]),a1=can(players[1]);
       if(a0!==a1)ball.ctrl=a0?players[0]:players[1];
     }
@@ -1307,7 +1311,7 @@ function netSnap(){
     sx:G.sport==='soccer'?1:0,bc:ball.ctrl?ball.ctrl.i:-1,pz:NET.menu?1:0,pb:NET.both?1:0,tv:testMode?1:0,go:G.golden?1:0,bt:NR2(G.bannerT),wd:G.windDir,hy:NR1(hoops[0].y),hn:[NR2(hoops[0].net),NR2(hoops[1].net)],
     ov:state==='resultado'?1:0,w:G.winner,
     p:players.map(q=>[NR1(q.x),NR1(q.y),Math.round(q.vx),Math.round(q.vy),q.face,(q.onGround?1:0)|(q.hasBall?2:0),
-      NR2(q.stealT),NR2(q.stun),NR2(q.guardT),NR2(q.protT),NR2(q.celeb),NR2(q.sad),NR2(q.landT),NR2(q.shootA),NR1(q.holdT),q.score,q.charge,NR2(q.bootsT)]),
+      NR2(q.stealT),NR2(q.stun),NR2(q.guardT),NR2(q.protT),NR2(q.celeb),NR2(q.sad),NR2(q.landT),NR2(q.shootA),NR1(q.holdT),q.score,q.charge,NR2(q.bootsT),NR2(q.downT||0)]),
     sp:[G.springOn?1:0,NR2(G.springs[0].anim),G.springs[0].cd>0?1:0,NR2(G.springs[1].anim),G.springs[1].cd>0?1:0],
     b:[NR1(ball.x),NR1(ball.y),Math.round(ball.vx),NR2(ball.sq),ball.shooter?1:0],
     f:floats.slice(-4).map(f=>[NR1(f.x),NR1(f.y),f.s,NR2(f.life),f.c,f.size])};
@@ -1412,7 +1416,7 @@ function netApply(dt){
     const q=players[i],d=c.p[i],e=pv.p[i],jump=Math.abs(d[0]-e[0])>160||Math.abs(d[1]-e[1])>220;
     q.x=jump?d[0]:lerp(e[0],d[0],a);q.y=jump?d[1]:lerp(e[1],d[1],a);q.vx=d[2];q.vy=d[3];q.face=d[4];
     q.onGround=!!(d[5]&1);q.hasBall=!!(d[5]&2);q.stealT=d[6];q.stun=d[7];q.guardT=d[8];q.protT=d[9];q.celeb=d[10];q.sad=d[11];
-    q.landT=d[12];q.shootA=d[13];q.holdT=d[14];q.charge=d[16]|0;q.bootsT=+d[17]||0;q.run+=Math.abs(q.vx)*dt*0.045;
+    q.landT=d[12];q.shootA=d[13];q.holdT=d[14];q.charge=d[16]|0;q.bootsT=+d[17]||0;q.downT=+d[18]||0;q.run+=Math.abs(q.vx)*dt*0.045;
     if(d[15]>q.score){
       const h=q.hoop;shake=0.25;sfx.score();
       for(let k=0;k<30;k++)parts.push({x:h.x,y:h.y+10,vx:rnd(-260,260),vy:rnd(-380,-60),life:rnd(0.5,1.1),c:[q.team.c1,q.team.c2,'#ffffff','#ffd166'][k%4],s:rnd(3,7),g:700});
@@ -1861,8 +1865,15 @@ function drawChar(x,y,scale,face,team,pose){
 function emblemStar(r){ctx.fillStyle='#ffd166';ctx.strokeStyle=CFG.OUT;ctx.lineWidth=1.5;ctx.beginPath();
   for(let k=0;k<10;k++){const a=-Math.PI/2+k*Math.PI/5,rad=k%2?r*0.45:r;ctx.lineTo(Math.cos(a)*rad,Math.sin(a)*rad);}ctx.closePath();ctx.fill();ctx.stroke();}
 function drawPlayer(p){
-  drawChar(p.x,p.y,M.pScale,p.face,p.team,{boots:p.bootsT,run:p.run,air:!p.onGround,vy:p.vy,shoot:isSoc()?0:p.shootA,steal:p.stealT,stun:p.stun,
+  const tirado=isSoc()&&(p.stealT>0||p.downT>0);
+  if(tirado){
+    // barrida: el cuerpo se acuesta hacia atrás con los pies por delante; al final se va enderezando
+    const k=p.stealT>0?Math.min(1,(SOC.SLIDE_T-p.stealT)/0.07):Math.min(1,p.downT/0.16);
+    ctx.save();ctx.translate(p.x+p.face*6*k,p.y+9*k);ctx.rotate(-p.face*1.22*k);ctx.translate(-p.x,-p.y);
+  }
+  drawChar(p.x,p.y,M.pScale,p.face,p.team,{boots:p.bootsT,run:tirado?0:p.run,air:!p.onGround,vy:p.vy,shoot:isSoc()?0:p.shootA,steal:tirado?Math.max(p.stealT,0.1):p.stealT,stun:p.stun,
     guard:p.guardT,celeb:p.celeb,sad:p.sad,ball:p.hasBall,moving:Math.abs(p.vx)>25,land:p.landT,t:clock+p.i*1.3,kick:isSoc()?p.shootA:0,slide:isSoc()});
+  if(tirado)ctx.restore();
   if(p.protT>0){ctx.strokeStyle='rgba(138,184,255,'+(0.4+0.6*p.protT/CFG.PROT_T)+')';ctx.lineWidth=5;
     ctx.beginPath();ctx.ellipse(p.x,p.y-p.h*0.5,p.w*0.95,p.h*0.62,0,0,7);ctx.stroke();}
   // marcador de jugador
