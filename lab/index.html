@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1796784390;
+<script>window.__BUILD=1796866109;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -2128,9 +2128,11 @@ function drawInicio(){
   const tm=TEAMS[teamSel[0]],md=lobMode();
   const elegir=()=>{lobPick=true;pickStep=0;state='equipos';};
   // ---- arriba a la izquierda: tu equipo y tus copas
-  button(14,8,150,50,'',elegir,{col:tm.c1});
-  emblem(embOf(tm),40,33,14,tm.c2);
-  txt('TU EQUIPO',62,22,9.5,'rgba(255,255,255,0.9)','left',CFG.OUT,3);txt(tm.s,62,40,tm.s.length>9?13:16,'#fff','left',CFG.OUT,4);
+  // arriba a la izquierda: regresar al juego original (mismo lugar que el botón VERSIÓN DE PRUEBA del original)
+  if(window.__BUILD){
+    button(14,8,150,50,'',()=>{try{location.href='../';}catch(e){}},{col:'#3a86ff'});
+    txt('‹ JUEGO ORIGINAL',89,26,12.5,'#fff',null,CFG.OUT,4);txt('Versión de prueba',89,43,9,'#fff',null,CFG.OUT,3);
+  }else{ctx.fillStyle='#e63946';rr(14,8,150,50,16);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(14,8,150,50,16);ctx.stroke();txt('VERSIÓN DE',89,24,12,'#fff',null,CFG.OUT,3);txt('PRUEBA',89,42,15,'#fff',null,CFG.OUT,4);}
   ctx.fillStyle='rgba(0,0,0,0.35)';rr(172,14,150,50,16);ctx.fill();
   ctx.fillStyle='#232a52';rr(172,8,150,50,16);ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(172,8,150,50,16);ctx.stroke();
   txt('🏆',194,27,18,'#fff',null,null);txt(String(save.cups),214,27,19,'#ffd166','left',CFG.OUT,4);
@@ -2146,11 +2148,6 @@ function drawInicio(){
     txt(save.cheat?'🔓':'🔒',357,28,20,'#fff',null,null);txt('LIBRE',357,48,8.5,'#fff',null,CFG.OUT,3);
   }
   // ---- arriba a la derecha: etiqueta del laboratorio y pantalla completa
-  if(window.__BUILD){
-    button(640,8,212,50,'',()=>{try{location.href='../';}catch(e){}},{col:'#3a86ff'});
-    txt('‹ JUEGO ORIGINAL',746,26,16,'#fff',null,CFG.OUT,4);
-    txt('Estás en la versión de prueba',746,45,9.5,'#fff',null,CFG.OUT,3);
-  }else{ctx.fillStyle='#e63946';rr(650,8,200,32,14);ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=CFG.OUT;rr(650,8,200,32,14);ctx.stroke();txt('VERSIÓN DE PRUEBA',750,25,14,'#fff',null,CFG.OUT,3);}
   if(fsSupported()){button(862,8,84,36,'',()=>{wantFS=true;},{col:'#3b4a8f'});txt(fsActive()?'⤡':'⛶',904,27,20,'#fff',null,null);}
   // ---- columna izquierda
   sideBtn(14,128,86,46,'👕','EQUIPOS',elegir);
