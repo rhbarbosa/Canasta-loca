@@ -10,6 +10,8 @@ Un juego de basket estilo FIFA en línea y offline fácil de jugar.
 
 Todo el juego vive en `index.html`. El modo en línea conecta los dos dispositivos directamente con [PeerJS](https://peerjs.com) (WebRTC) y, si no se puede, usa un relevo por MQTT público.
 
-Incluye dos deportes (basket y soccer), que se eligen con el botón CAMBIAR del menú.
+## Versión de prueba
 
-La carpeta `lab/` solo redirige al juego: ahí estuvo la versión de prueba, que ya quedó integrada.
+Copia aparte donde se prueban los cambios nuevos antes de pasarlos al juego original (lobby nuevo, soccer): https://rhbarbosa.github.io/Canasta-loca/lab/
+
+Vive en la carpeta `lab/`, guarda su avance por separado y usa salas en línea distintas. Desde el menú del juego original se entra con el botón VERSIÓN DE PRUEBA (arriba a la derecha) y se regresa con JUEGO ORIGINAL.
