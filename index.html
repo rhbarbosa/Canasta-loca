@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1798414744;
+<script>window.__BUILD=1798415144;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -486,6 +486,7 @@ const bootsOn=p=>CFG.FEAT_BOOTS||!!(p&&p.team&&p.team.boots)||(!!p&&bootsShared(
 function teamFrom(c,net){return {n:ED.NA[c.na]+' '+ED.NB[c.nb],s:ED.NA[c.na].toUpperCase(),c1:ED.COL[c.c1],c2:ED.COL[c.c2],skin:ED.SKIN[c.skin],hair:ED.HAIR[c.hair],emb:c.emb,boots:net?!!c.boots:(c.boots&&canBoots()),custom:true};}
 function syncCustom(){TEAMS.length=8;if(save.custom&&canCreate())TEAMS.push(teamFrom(save.custom));}
 const embOf=t=>t.emb!=null?t.emb:TEAMS.indexOf(t);
+const awayOf=i=>{const t=TEAMS[i];return Object.assign({},t,{c1:t.c2,c2:t.c1,emb:i,away:true});};   // uniforme de visitante: mismos colores, invertidos
 let ed=null,menuToast={msg:'',t:0};
 // ---- Copa: 4 partidos seguidos contra la CPU: Fácil, Normal, Avanzado y Difícil
 const cup={on:false,round:0,diffs:[0,1,2,3]};
@@ -1572,7 +1573,7 @@ function netLeave(){
     try{if(c.unsub2)c.unsub2();}catch(e){}
     if(c.api!==nr){try{const pr=c.api.presence({r:null,code:null,tm:null,s:null,in:null});if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
   }
-  NET.teams=[null,null];NET.defs=[0,0];NET.rw=false;NET.orw=false;NET.hrw=false;
+  NET.teams=[null,null];NET.defs=[0,0];NET.aw=false;NET.rw=false;NET.orw=false;NET.hrw=false;
   if(NET.myTm!=null){teamSel[0]=TEAMS[NET.myTm]?NET.myTm:0;if(teamSel[1]===teamSel[0])teamSel[1]=teamSel[0]===0?1:0;NET.myTm=null;}   // regresa tu propio equipo
   NET.chans=[];NET.via=null;NET.nr=null;NET.role=null;NET.peer=null;NET.prev=NET.cur=null;NET.menu=false;NET.opz=false;NET.both=false;NET.rmx=0;
   if(nr){try{const pr=nr.leave();if(pr&&pr.catch)pr.catch(()=>{});}catch(e){}}
@@ -1612,7 +1613,7 @@ function netSnap(){
     p:players.map(q=>[NR1(q.x),NR1(q.y),Math.round(q.vx),Math.round(q.vy),q.face,(q.onGround?1:0)|(q.hasBall?2:0)|(q.dunkT>0?4:0),
       NR2(q.stealT),NR2(q.stun),NR2(q.guardT),NR2(q.protT),NR2(q.celeb),NR2(q.sad),NR2(q.landT),NR2(q.shootA),NR1(q.holdT),q.score,q.charge,NR2(q.bootsT),NR2(q.downT||0),NR2(q.chg||0),NR2(q.chilT||0),NR2(q.despT||0),NR2(q.pompaT||0),q.an?ANL.indexOf(q.an)+1:0,NR2(q.anT||0)]),
     cn:G.cine?[Math.round(G.cine.prog*1000)/1000,G.cine.by,G.cine.tgt,NR2(G.cine.dur),Math.round((G.cine.pf||0)*1000)/1000,NR2(G.cine.ang||0)]:0,
-    rw:NET.rw?1:0,et:NET.inT?Math.round(NET.inT+(performance.now()-NET.inRecv)):0,sm:(ball.somb===0||ball.somb===1)?ball.somb:-1,
+    aw:NET.aw?1:0,rw:NET.rw?1:0,et:NET.inT?Math.round(NET.inT+(performance.now()-NET.inRecv)):0,sm:(ball.somb===0||ball.somb===1)?ball.somb:-1,
     sp:[G.springOn?1:0,NR2(G.springs[0].anim),G.springs[0].cd>0?1:0,NR2(G.springs[1].anim),G.springs[1].cd>0?1:0],
     b:[NR1(ball.x),NR1(ball.y),Math.round(ball.vx),NR2(ball.sq),ball.shooter?1:0],
     f:floats.slice(-4).map(f=>[NR1(f.x),NR1(f.y),f.s,NR2(f.life),f.c,f.size])};
@@ -1623,6 +1624,7 @@ function netStartGuest(c){
   if(NET.prevSport===undefined)NET.prevSport=SPORT;
   SPORT=c.sx?'soccer':'basket';
   NET.teams=[0,1].map(i=>{const cd=c.ct&&c.ct[i]?cleanCustom(c.ct[i]):null;return cd?teamFrom(cd,true):null;});
+  if(c.aw&&!NET.teams[1]&&TEAMS[c.tm[1]|0])NET.teams[1]=awayOf(c.tm[1]|0);
   teamSel=[c.tm[0]|0,c.tm[1]|0];mode=3;layoutControls();startMatch();
   NET.matchId=c.mi;NET.menu=false;NET.opz=false;NET.both=false;NET.rw=false;NET.hrw=false;
 }
@@ -1638,7 +1640,9 @@ function netTick(){
         NET.via=hit.ch;NET.peer=o.peer;let gt=o.presence.tm|0;
         NET.teams=[teamSel[0]===8&&TEAMS[8]?TEAMS[8]:null,null];NET.defs=[teamSel[0]===8&&save.custom?save.custom:0,0];
         if(gt===8){const cd=cleanCustom(o.presence.ct);if(cd){NET.teams[1]=teamFrom(cd,true);NET.defs[1]=cd;gt=teamSel[0]===0?1:0;}else gt=-1;}
-        if(!NET.teams[1]&&(gt===teamSel[0]||gt<0||gt>7))gt=(teamSel[0]+1)%8;
+        NET.aw=false;
+        if(!NET.teams[1]&&gt===teamSel[0]&&gt>=0&&gt<=7){NET.teams[1]=awayOf(gt);NET.aw=true;}   // los dos eligieron el mismo equipo: el que se une conserva el suyo, con uniforme de visitante
+        else if(!NET.teams[1]&&(gt<0||gt>7))gt=(teamSel[0]+1)%8;
         teamSel[1]=gt;NET.matchId++;NET.seen=null;NET.goneAt=0;NET.menu=false;NET.opz=false;NET.both=false;layoutControls();startMatch();
       }
       return;
