@@ -87,7 +87,7 @@
     typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,[e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.publish=function(a,b,c,d){var e;if(0===arguments.length)throw Error("Invalid argument.length");if(1==arguments.length){if(!(a instanceof w)&&"string"!==typeof a)throw Error("Invalid argument:"+typeof a);e=a;if("undefined"===typeof e.destinationName)throw Error(f(h.INVALID_ARGUMENT,
     [e.destinationName,"Message.destinationName"]));}else e=new w(b),e.destinationName=a,3<=arguments.length&&(e.qos=c),4<=arguments.length&&(e.retained=d);l.send(e)};this.disconnect=function(){l.disconnect()};this.getTraceLog=function(){return l.getTraceLog()};this.startTrace=function(){l.startTrace()};this.stopTrace=function(){l.stopTrace()};this.isConnected=function(){return l.connected}},Message:w}}("undefined"!==typeof global?global:"undefined"!==typeof self?self:"undefined"!==typeof window?window:
     {})});</script>
-<script>window.__BUILD=1798415144;
+<script>window.__BUILD=1798415626;
 /* Sala en línea sin Claude. Imita la API de sala que usa el juego:
    join(nombre) → {presence, peers, onPeers, on, emit, connected, leave, diag}.
    Dos caminos a la vez: conexión directa entre dispositivos (WebRTC con PeerJS, la más rápida) y
@@ -427,8 +427,13 @@ const save={cups:0,cheat:false,custom:null,keys:cleanKeys(null),pauseKey:'p',lob
 const idx=(v,n)=>{v=v|0;return v<0||v>=n?0:v;};
 function cleanCustom(c){
   if(!c||typeof c!=='object')return null;
-  return {na:idx(c.na,ED.NA.length),nb:idx(c.nb,ED.NB.length),c1:idx(c.c1,ED.COL.length),c2:idx(c.c2,ED.COL.length),
+  const L=ED.COL.length,o={na:idx(c.na,ED.NA.length),nb:idx(c.nb,ED.NB.length),c1:idx(c.c1,L),c2:idx(c.c2,L),
     skin:idx(c.skin,ED.SKIN.length),hair:idx(c.hair,ED.HAIR.length),emb:idx(c.emb,16),boots:!!c.boots};
+  // uniforme de visitante: si el equipo es de antes y no lo tiene, se arma con los colores de casa invertidos
+  const has=typeof c.c3==='number'&&typeof c.c4==='number';
+  o.c3=has?idx(c.c3,L):o.c2;o.c4=has?idx(c.c4,L):o.c1;
+  if(o.c3===o.c1&&o.c4===o.c2)o.c3=(o.c1+1)%L;   // nunca iguales
+  return o;
 }
 try{const raw=localStorage.getItem('canastaLocaLab')||localStorage.getItem('canastaLoca2');if(raw){const o=JSON.parse(raw);save.cups=Math.max(0,o.cups|0);save.cheat=!!o.cheat;save.custom=cleanCustom(o.custom);save.keys=cleanKeys(o.keys);if(o.lob&&typeof o.lob==='object')save.lob={m:Math.max(0,o.lob.m|0),t:clamp(o.lob.t|0,0,8),d:clamp(o.lob.d|0,0,3),s:o.lob.s?1:0};if(typeof o.pauseKey==='string'&&o.pauseKey.length>0&&o.pauseKey.length<=14&&o.pauseKey!=='c'&&o.pauseKey!=='u')save.pauseKey=o.pauseKey;save.news=typeof o.news==='number'?Math.max(0,o.news|0):-1;}else save.news=-2;}catch(e){}
 /* ===== LO NUEVO =====
@@ -448,7 +453,11 @@ const NEWS=[
     ['REVANCHA','En línea cualquiera de los dos puede pedirla, pero el partido solo empieza cuando los dos pican REVANCHA.'],
     ['BARRIDA','Si alcanzas por la espalda al que trae el balón, también se lo quitas y lo atraviesas. Si se está cubriendo, no.'],
     ['TU EQUIPO','Al salir de un partido en línea regresas con tu propio equipo.']]}
-  // el id 3 ya se usó y se retiró: LA SIGUIENTE ENTRADA DEBE SER id:4
+  ,{id:4,t:'UNIFORME DE CASA Y DE VISITANTE',l:[
+    ['TU EQUIPO','Al crear tu equipo ahora eliges dos uniformes: CASA y VISITANTE. Mismo nombre y emblema; no pueden ser iguales.'],
+    ['AL JUGAR','En cada partido te toca casa o visitante al azar, mitad y mitad.'],
+    ['EN LÍNEA','El que crea la sala juega de casa y el que se une siempre es visitante.']]}
+  // el id 3 ya se usó y se retiró
 ];
 const NEWS_LAST=NEWS[NEWS.length-1].id;
 if(save.news===-2)save.news=NEWS_LAST;            // jugador nuevo: no hay nada que contarle
@@ -483,11 +492,11 @@ const canBoots=()=>save.cups>=5||save.cheat;             // ganar la Copa cinco 
 // con el desbloqueo sin jugar, en 2 jugadores (mismo dispositivo) si un equipo trae botas el otro también puede cargarlas
 const bootsShared=()=>save.cheat&&mode===2&&players.some(q=>q&&q.team&&q.team.boots);
 const bootsOn=p=>CFG.FEAT_BOOTS||!!(p&&p.team&&p.team.boots)||(!!p&&bootsShared());
-function teamFrom(c,net){return {n:ED.NA[c.na]+' '+ED.NB[c.nb],s:ED.NA[c.na].toUpperCase(),c1:ED.COL[c.c1],c2:ED.COL[c.c2],skin:ED.SKIN[c.skin],hair:ED.HAIR[c.hair],emb:c.emb,boots:net?!!c.boots:(c.boots&&canBoots()),custom:true};}
+function teamFrom(c,net,vis){return {away:!!vis,n:ED.NA[c.na]+' '+ED.NB[c.nb],s:ED.NA[c.na].toUpperCase(),c1:ED.COL[vis?c.c3:c.c1],c2:ED.COL[vis?c.c4:c.c2],skin:ED.SKIN[c.skin],hair:ED.HAIR[c.hair],emb:c.emb,boots:net?!!c.boots:(c.boots&&canBoots()),custom:true};}
 function syncCustom(){TEAMS.length=8;if(save.custom&&canCreate())TEAMS.push(teamFrom(save.custom));}
 const embOf=t=>t.emb!=null?t.emb:TEAMS.indexOf(t);
 const awayOf=i=>{const t=TEAMS[i];return Object.assign({},t,{c1:t.c2,c2:t.c1,emb:i,away:true});};   // uniforme de visitante: mismos colores, invertidos
-let ed=null,menuToast={msg:'',t:0};
+let ed=null,edVis=false,menuToast={msg:'',t:0};
 // ---- Copa: 4 partidos seguidos contra la CPU: Fácil, Normal, Avanzado y Difícil
 const cup={on:false,round:0,diffs:[0,1,2,3]};
 function startCupRound(){
@@ -532,7 +541,8 @@ function startMatch(){
   resetMods();
   hoops=[{x:CFG.HOOP_X[0],y:CFG.RIM_Y,dir:1,net:0},{x:CFG.HOOP_X[1],y:CFG.RIM_Y,dir:-1,net:0}];
   players=[makePlayer(0,teamSel[0],false),makePlayer(1,teamSel[1],mode===1)];
-  if(mode===3)for(let i=0;i<2;i++)if(NET.teams[i])players[i].team=NET.teams[i];   // equipos propios en línea
+  if(mode===3){for(let i=0;i<2;i++)if(NET.teams[i])players[i].team=NET.teams[i];}   // equipos propios en línea
+  else for(let i=0;i<2;i++)if(teamSel[i]===8&&save.custom&&TEAMS[8]&&Math.random()<0.5)players[i].team=teamFrom(save.custom,false,true);   // equipo propio: 50% casa, 50% visitante
   players[0].hoop=hoops[1];players[1].hoop=hoops[0];
   ball={x:480,y:300,vx:0,vy:0,r:CFG.BALL_R,owner:null,shooter:null,shotT:9,pts:2,rot:0,sq:0,still:0,trail:[],py:300};
   const pool=MODS.slice(1);
@@ -1623,7 +1633,7 @@ function netStartGuest(c){
   setTest(!!c.tv);
   if(NET.prevSport===undefined)NET.prevSport=SPORT;
   SPORT=c.sx?'soccer':'basket';
-  NET.teams=[0,1].map(i=>{const cd=c.ct&&c.ct[i]?cleanCustom(c.ct[i]):null;return cd?teamFrom(cd,true):null;});
+  NET.teams=[0,1].map(i=>{const cd=c.ct&&c.ct[i]?cleanCustom(c.ct[i]):null;return cd?teamFrom(cd,true,i===1):null;});
   if(c.aw&&!NET.teams[1]&&TEAMS[c.tm[1]|0])NET.teams[1]=awayOf(c.tm[1]|0);
   teamSel=[c.tm[0]|0,c.tm[1]|0];mode=3;layoutControls();startMatch();
   NET.matchId=c.mi;NET.menu=false;NET.opz=false;NET.both=false;NET.rw=false;NET.hrw=false;
@@ -1639,7 +1649,7 @@ function netTick(){
       if(o){
         NET.via=hit.ch;NET.peer=o.peer;let gt=o.presence.tm|0;
         NET.teams=[teamSel[0]===8&&TEAMS[8]?TEAMS[8]:null,null];NET.defs=[teamSel[0]===8&&save.custom?save.custom:0,0];
-        if(gt===8){const cd=cleanCustom(o.presence.ct);if(cd){NET.teams[1]=teamFrom(cd,true);NET.defs[1]=cd;gt=teamSel[0]===0?1:0;}else gt=-1;}
+        if(gt===8){const cd=cleanCustom(o.presence.ct);if(cd){NET.teams[1]=teamFrom(cd,true,true);NET.defs[1]=cd;gt=teamSel[0]===0?1:0;}else gt=-1;}
         NET.aw=false;
         if(!NET.teams[1]&&gt===teamSel[0]&&gt>=0&&gt<=7){NET.teams[1]=awayOf(gt);NET.aw=true;}   // los dos eligieron el mismo equipo: el que se une conserva el suyo, con uniforme de visitante
         else if(!NET.teams[1]&&(gt<0||gt>7))gt=(teamSel[0]+1)%8;
@@ -2848,7 +2858,7 @@ function teamCard(tm,i,cx,cy,CW,CH,dim){
   ctx.globalAlpha=1;
   txt(tm.n.toUpperCase(),cx+CW/2,cy+180,tm.n.length>15?12:14,'#fff',null,CFG.OUT,4);
 }
-function openEditor(){ed=save.custom?Object.assign({},save.custom):{na:0,nb:0,c1:5,c2:2,skin:1,hair:1,emb:5,boots:false};state='editor';}
+function openEditor(){ed=cleanCustom(save.custom||{na:0,nb:0,c1:5,c2:2,skin:1,hair:1,emb:5,boots:false});edVis=false;state='editor';}
 function drawEquipos(){
   menuBg();backBtn(()=>{state='inicio';});
   const who=(lobPick||mode!==2)?'ELIGE TU EQUIPO':(pickStep===0?'JUGADOR 1: ELIGE EQUIPO':'JUGADOR 2: ELIGE EQUIPO');
@@ -2891,7 +2901,8 @@ function pickTeam(i){
 function drawEditor(){
   menuBg();backBtn(()=>{ed=null;state=edBack;edBack='equipos';});
   txt('CREA TU EQUIPO',560,44,34,'#ffd166');
-  const tm=teamFrom(ed);tm.boots=ed.boots&&canBoots();
+  const tm=teamFrom(ed,false,edVis);tm.boots=ed.boots&&canBoots();
+  const igual=ed.c3===ed.c1&&ed.c4===ed.c2;
   // vista previa
   ctx.fillStyle='rgba(0,0,0,0.35)';rr(34,96,220,330,18);ctx.fill();
   const g=ctx.createLinearGradient(0,90,0,420);g.addColorStop(0,tm.c1);g.addColorStop(1,shade(tm.c1,0.6));
@@ -2899,6 +2910,10 @@ function drawEditor(){
   ctx.lineWidth=4;ctx.strokeStyle=CFG.OUT;rr(34,90,220,330,18);ctx.stroke();
   drawChar(144,350,2,1,tm,{run:clock*6,moving:true,t:clock});
   txt(tm.n.toUpperCase(),144,392,tm.n.length>16?14:17,'#fff',null,CFG.OUT,4);
+  // uniforme que se está editando: casa o visitante (mismo nombre y emblema; solo cambian los dos colores)
+  button(34,432,106,36,'CASA',()=>{edVis=false;},{col:edVis?'#5a6078':'#3a86ff',size:15});
+  button(148,432,106,36,'VISITANTE',()=>{edVis=true;},{col:edVis?'#3a86ff':'#5a6078',size:13});
+  txt(edVis?'Editando: uniforme de VISITANTE':'Editando: uniforme de CASA',144,480,11,'#c9cde6',null,CFG.OUT,3);
   const LX=282,SX=408,lab=(t,y)=>txt(t,LX,y,15,'#fff','left',CFG.OUT,4);
   // nombre
   lab('NOMBRE',104);
@@ -2912,8 +2927,8 @@ function drawEditor(){
   const sw=(y,key,list,size)=>{for(let k=0;k<list.length;k++){const x=SX+k*(size+8),sel=ed[key]===k;
     ctx.fillStyle=list[k];rr(x,y,size,size,8);ctx.fill();ctx.lineWidth=sel?5:3;ctx.strokeStyle=sel?'#ffd166':CFG.OUT;rr(x,y,size,size,8);ctx.stroke();
     uiBtns.push({x:x-3,y:y-3,w:size+6,h:size+6,v:curView,cb:()=>{ed[key]=k;}});}};
-  lab('COLOR 1',163);sw(146,'c1',ED.COL,34);
-  lab('COLOR 2',213);sw(196,'c2',ED.COL,34);
+  lab('COLOR 1',163);sw(146,edVis?'c3':'c1',ED.COL,34);
+  lab('COLOR 2',213);sw(196,edVis?'c4':'c2',ED.COL,34);
   lab('PIEL',263);sw(246,'skin',ED.SKIN,34);
   lab('CABELLO',313);sw(296,'hair',ED.HAIR,34);
   lab('EMBLEMA',365);
@@ -2924,7 +2939,8 @@ function drawEditor(){
   if(canBoots())button(SX,414,200,34,ed.boots?'CON BOTAS ✓':'SIN BOTAS',()=>{ed.boots=!ed.boots;},{col:ed.boots?'#f4b400':'#5a6078',size:16});
   else txt('🔒 Gana la Copa 5 veces (llevas '+save.cups+')',SX,431,14,'#c9cde6','left',CFG.OUT,3);
   if(canBoots())txt('Súper botas 7 s: más velocidad, salto y puntería',SX+212,431,11,'#c9cde6','left',CFG.OUT,3);
-  button(600,462,240,56,'GUARDAR',()=>{save.custom=cleanCustom(ed);syncCustom();ed=null;if(edBack==='inicio'){teamSel[0]=8;save.lob.t=8;}saveStore();state=edBack;edBack='equipos';},{col:'#06d6a0',size:26});
+  if(igual)txt('El uniforme de visitante no puede ser igual al de casa',720,452,12,'#ff8f8f',null,CFG.OUT,3);
+  button(600,462,240,56,'GUARDAR',()=>{if(igual){edVis=true;return;}save.custom=cleanCustom(ed);syncCustom();ed=null;if(edBack==='inicio'){teamSel[0]=8;save.lob.t=8;}saveStore();state=edBack;edBack='equipos';},{col:igual?'#5a6078':'#06d6a0',size:26});
 }
 function drawResultado(){
   menuBg();
